@@ -64,7 +64,7 @@ This is a temporary solution, for as long as Toledo has problems.
 
 **Files from Toledo.** They get the same mark as files from the internet, so Word opens them protected. The app never starts programs or scripts that are in a course. It only shows you where they are.
 
-**Which sites the app contacts.** KU Leuven and GitHub to see if there is a newer version. A page from KU Leuven can load things from other sites, just like in a browser. The browser part is Microsoft's, and like Edge it checks with Microsoft whether an address is known to be dangerous.
+**Which sites the app contacts.** KU Leuven, Kaltura (the video service that KU Leuven uses) for lesson recordings, and GitHub to see if there is a newer version. A page from KU Leuven can load things from other sites, just like in a browser. The browser part is Microsoft's, and like Edge it checks with Microsoft whether an address is known to be dangerous.
 
 **Being kind to Toledo.** The app saves one file at a time with a pause in between, checks each course at most once a day, and stops when Toledo is too busy. It never downloads from KU Leuven's temporary archive by itself.
 

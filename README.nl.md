@@ -58,7 +58,7 @@ Dit is een tijdelijke oplossing, voor zolang Toledo problemen heeft.
 
 **Bestanden van Toledo.** Ze krijgen hetzelfde merkteken als bestanden van het internet, zodat Word ze beveiligd opent. De app start nooit programma's of scripts uit een vak. Hij toont enkel waar ze staan.
 
-**Met welke sites de app praat.** KU Leuven en GitHub om te zien of er een nieuwere versie is. Een pagina van KU Leuven kan dingen van andere sites laden, net als in een browser. Het browserdeel is van Microsoft, en kijkt net als Edge bij Microsoft na of een adres gevaarlijk is.
+**Met welke sites de app praat.** KU Leuven, Kaltura (de videodienst die KU Leuven gebruikt) voor lesopnames, en GitHub om te zien of er een nieuwere versie is. Een pagina van KU Leuven kan dingen van andere sites laden, net als in een browser. Het browserdeel is van Microsoft, en kijkt net als Edge bij Microsoft na of een adres gevaarlijk is.
 
 **Toledo sparen.** De app bewaart één bestand tegelijk met een pauze ertussen, kijkt elk vak hoogstens een keer per dag na, en stopt als Toledo het te druk heeft. Uit het tijdelijke archief van KU Leuven downloadt hij nooit iets uit zichzelf.
 
