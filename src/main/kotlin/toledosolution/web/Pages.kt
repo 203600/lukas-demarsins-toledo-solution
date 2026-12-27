@@ -11,7 +11,7 @@ import java.net.URI
 fun opensInApp(url: String): Boolean {
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
     val host = uri.host ?: return false
-    return uri.scheme == "https" && listOf("kuleuven.be", "kuleuven.cloud").any { host == it || host.endsWith(".$it") }
+    return url.startsWith(Archive.PLAYER) || uri.scheme == "https" && listOf("kuleuven.be", "kuleuven.cloud").any { host == it || host.endsWith(".$it") }
 }
 
 /** True when [address] is the page that a login started with [loginUrl] ends on. */
@@ -36,7 +36,7 @@ class PageResults(
  * only run on the pages below, and never on the login page.
  */
 fun WebEngine.show(url: String, results: PageResults) = open(
-    PageRequest(url, poll = url in setOf(Toledo.LOGIN, Toledo.PORTAL_LOGIN, Archive.LOGIN), onClosed = { results.closed(url) }) { page ->
+    PageRequest(url, title = if (url.startsWith(Archive.PLAYER)) toledosolution.t("Lesson recording", "Lesopname", "Enregistrement du cours") else null, poll = url in setOf(Toledo.LOGIN, Toledo.PORTAL_LOGIN, Archive.LOGIN), onClosed = { results.closed(url) }) { page ->
         if (loginFinished(url, page.address)) {
             if (signedIn(url, page)) page.close()
         } else if (url == KuLoket.EXAMS) {

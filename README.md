@@ -74,7 +74,7 @@ Found a safety problem? See [SECURITY.md](SECURITY.md).
 
 ## Change it yourself
 
-With Java 21: `./gradlew run` starts the app on Windows, `./gradlew test` tests it, and `./gradlew packageMsi` makes the installer. The tests use a pretend KU Leuven on your own computer, so they never touch the real sites. The name and version of the app are in `gradle.properties`. For a release, raise `appVersion` there and push a tag with the same version, such as `v0.2.2`. GitHub then builds, tests and publishes the installer.
+With Java 21: `./gradlew run` starts the app on Windows, `./gradlew test` tests it, and `./gradlew packageMsi` makes the installer. The tests use a pretend KU Leuven on your own computer, so they never touch the real sites. The name and version of the app are in `gradle.properties`. For a release, raise `appVersion` there and push a tag with the same version, such as `v0.2.3`. GitHub then builds, tests and publishes the installer.
 
 - `data/` reads Toledo and KU Loket, and stores things on the computer
 - `web/` shows KU Leuven's pages with WebView2, and holds the login

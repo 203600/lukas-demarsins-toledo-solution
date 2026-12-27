@@ -71,7 +71,11 @@ class ArchiveTest {
         assertEquals(emptyList<Any>(), Archive.attachments(page, top[1].id))
         val recording = Archive.contents(page, top.last().id).single()
         assertEquals("First lecture (07:49)", recording.title)
-        assertEquals("https://kaltura.kuleuven.be/media/t/1_example", recording.url)
+        assertEquals("${Archive.PLAYER}1_example", recording.url)
+        // Also without the number next to the link, and any other site stays as it is.
+        fun link(html: String) = Archive.contents(Jsoup.parse(resource("archive-course").replace(Regex("<a href=\"https://kaltura[^>]*>"), html)), top.last().id).single().url
+        assertEquals("${Archive.PLAYER}1_example", link("<a href=\"https://kaltura.kuleuven.be/media/t/1_example\">"))
+        assertEquals("https://example.org/film", link("<a href=\"https://example.org/film\">"))
         assertTrue("Lectures / Week 1" in recording.html)
     }
 

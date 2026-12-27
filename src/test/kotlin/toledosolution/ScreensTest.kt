@@ -25,6 +25,8 @@ import toledosolution.data.Attachment
 import toledosolution.data.CalendarEntry
 import toledosolution.data.ContentItem
 import toledosolution.data.ContentKind
+import toledosolution.data.Archive
+import toledosolution.data.Portal
 import toledosolution.data.Course
 import toledosolution.data.Exam
 import toledosolution.data.Grade
@@ -136,6 +138,22 @@ class ScreensTest {
     @Test fun `the archive while Toledo is down`() = screen(
         "archive", Page.TOLEDO, toledo = ToledoState(failed = true, down = true, signedIn = false, archive = courses.map { it.copy(id = "archive ${it.id}") }),
     ) { onNodeWithText("Toledo itself isn't back yet.").assertExists() }
+
+    @Test fun `a new student goes to the archive while Toledo is down`() {
+        val opened = mutableListOf<String>()
+        val down = ToledoState(failed = true, down = true, signedIn = false)
+        val actions = UiActions(open = { opened += it })
+        screen("down-new", Page.TOLEDO, toledo = down, actions = actions) {
+            onNodeWithText("Log in with KU Leuven").assertDoesNotExist()
+            onNodeWithText("Log in to the Toledo archive").performClick()
+        }
+        // The courses from the start page have no files, so they go there too.
+        screen("down-portal", Page.TOLEDO, toledo = down.copy(portal = Portal(courses.take(1), emptyList())), actions = actions) {
+            onNodeWithText(courses[0].name).performClick()
+        }
+        assertEquals(listOf(Archive.LOGIN, Archive.LOGIN), opened)
+        screen("down-busy", Page.TOLEDO, toledo = down.copy(archiveBusy = true)) { onNodeWithText("The archive is very busy. The app keeps trying by itself.").assertExists() }
+    }
 
     @Test fun `asks whose computer it is before the first login`() {
         var own: Boolean? = null

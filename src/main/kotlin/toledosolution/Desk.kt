@@ -35,7 +35,8 @@ class Desk(
     private val results = PageResults(
         exams = later(model::examsFound), portalLogin = later(toledo::portalLoginDone),
         closed = later { url ->
-            if ("kuleuven" in url) toledo.refresh()
+            if (url == Archive.LOGIN) toledo.archiveLoginDone(model::show)
+            else if ("kuleuven" in url) toledo.refresh()
         },
     )
 

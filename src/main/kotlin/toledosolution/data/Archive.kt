@@ -144,8 +144,19 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
         private fun recordings(page: Document) = (page.selectFirst("#panel-kaltura") ?: onlyTree(page)?.takeIf { it.hasRecordings() })?.select(".portal-section").orEmpty().flatMap { section ->
             section.select("> ul.portal-file-list a[href^=https://]").map { link ->
                 val name = runCatching { URLDecoder.decode(link.text(), "UTF-8") }.getOrDefault(link.text())
-                ContentItem(link.attr("href"), name, "<p>${org.jsoup.nodes.Entities.escape(section.title())}</p>", ContentKind.LINK, link.attr("href"))
+                val url = recordingUrl(link)
+                ContentItem(url, name, "<p>${org.jsoup.nodes.Entities.escape(section.title())}</p>", ContentKind.LINK, url)
             }
+        }
+
+        /** KU Leuven's player for recordings, the same one that the archive shows on its own page. */
+        const val PLAYER = "https://cdnapisec.kaltura.com/p/2375821/embedPlaykitJs/uiconf_id/50977782?iframeembed=true&entry_id="
+
+        /** The links of the recordings go to a site that doesn't exist. The archive's page only uses the number of the video. */
+        private fun recordingUrl(link: Element): String {
+            val href = link.attr("href")
+            val number = link.attr("data-kaltura-entry-id").ifEmpty { href.substringAfter("https://kaltura.kuleuven.be/media/t/", "") }
+            return if (Regex("\\w+").matches(number)) PLAYER + number else href
         }
     }
 }

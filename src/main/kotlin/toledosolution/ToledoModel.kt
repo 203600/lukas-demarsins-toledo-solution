@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +52,8 @@ data class ToledoState(
     val keptAt: Instant? = null,
     /** From KU Leuven's temporary archive. Null when the student isn't logged in there. */
     val archive: List<Course>? = null,
+    /** The archive didn't give the courses yet, and the app tries again by itself. */
+    val archiveBusy: Boolean = false,
     /** The course whose files the app is saving because the student asked. */
     val saving: Saving? = null,
     /** The courses that come after it. */
@@ -99,8 +102,9 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
 
     init {
         folder.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 24 * 3600_000 }?.forEach { it.delete() }
-        if (prefs.getBoolean("used", false)) scope.launch {
-            showSaved()
+        scope.launch {
+            if (prefs.getBoolean("used", false)) showSaved()
+            // Also before the first login, so that a new student doesn't log in to a Toledo that is down.
             refresh()
         }
     }
@@ -111,10 +115,41 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
         } catch (_: NotSignedIn) {
             null
         } catch (_: IOException) {
+            mutable.update { it.copy(archiveBusy = it.archive == null) }
             return
         }
         if (courses != null) prefs.put("used", true)
-        mutable.update { it.copy(archive = courses) }
+        mutable.update { it.copy(archive = courses, archiveBusy = false) }
+    }
+
+    private var waitingForArchive: Job? = null
+
+    /** Reads the courses in the archive, and goes on by itself when it's too busy, with longer and longer pauses. */
+    private suspend fun openArchive() {
+        loadArchive()
+        if (!state.value.archiveBusy || waitingForArchive?.isActive == true) return
+        waitingForArchive = scope.launch {
+            for (seconds in listOf(30, 60, 120, 300, 600)) {
+                delay(seconds * 1000L)
+                loadArchive()
+                if (!state.value.archiveBusy) break
+            }
+            mutable.update { it.copy(archiveBusy = false) }
+        }
+    }
+
+    /** The student closed the login page of the archive, or it closed by itself after the login. */
+    fun archiveLoginDone(onDone: (String) -> Unit) {
+        scope.launch {
+            openArchive()
+            val now = state.value
+            onDone(
+                if (now.archive != null) t("You're logged in to the archive", "Je bent ingelogd bij het archief", "Tu es connecté aux archives")
+                else if (now.archiveBusy) t("The archive is very busy. The app keeps trying.", "Het archief is erg druk. De app blijft proberen.", "Les archives sont très occupées. L'appli continue d'essayer.")
+                else t("You're not logged in to the archive yet", "Je bent nog niet ingelogd bij het archief", "Tu n'es pas encore connecté aux archives"),
+            )
+            refresh()
+        }
     }
 
     /** What was kept, until Toledo answers. */
@@ -158,7 +193,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
             } catch (e: CancellationException) {
                 throw e
             } catch (_: NotSignedIn) {
-                mutable.update { it.copy(portal = null, portalLogin = !triedPortalLogin) }
+                mutable.update { it.copy(portal = null, portalLogin = !triedPortalLogin && prefs.getBoolean("used", false)) }
             } catch (_: Exception) {
                 // The last version stays.
             }
@@ -201,7 +236,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
                 mutable.update { it.copy(expired = prefs.getBoolean("used", false), signedIn = false) }
             } catch (e: Exception) {
                 mutable.update { it.copy(failed = true, down = (e as? ToledoRefused)?.down == true) }
-                loadArchive()
+                openArchive()
             }
             mutable.update { it.copy(loading = false) }
         }
@@ -293,6 +328,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
         logins.clear()
         prefs.clear()
         saving?.cancel()
+        waitingForArchive?.cancel()
         stopSaving()
         folder.deleteRecursively()
         kept.clear()
@@ -300,6 +336,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
         store.toledoKnown = null
         triedPortalLogin = false
         mutable.value = ToledoState()
+        refresh()
     }
 
     /** One course that fails must not hide the others. */
