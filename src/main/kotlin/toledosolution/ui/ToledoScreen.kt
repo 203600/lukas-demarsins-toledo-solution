@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,6 +63,19 @@ fun Instant.day(): String = atZone(ZoneId.systemDefault()).toLocalDate().short()
 fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCourse: (String) -> Unit) {
     var all by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    if (leaving) AlertDialog(
+        { leaving = false },
+        confirmButton = {
+            TextButton({
+                leaving = false
+                actions.logOutToledo()
+            }) { Text(t("Log out and erase", "Uitloggen en wissen", "Se déconnecter et effacer")) }
+        },
+        dismissButton = { TextButton({ leaving = false }) { Text(t("Cancel", "Annuleren", "Annuler")) } },
+        title = { Text(t("Log out of Toledo?", "Uitloggen bij Toledo?", "Se déconnecter de Toledo ?")) },
+        text = { Text(t("This also erases the course files that the app saved on this computer. Your exams stay.", "Dit wist ook de bestanden van je vakken die de app op deze computer bewaarde. Je examens blijven staan.", "Cela efface aussi les fichiers de tes cours enregistrés sur cet ordinateur. Tes examens restent.")) },
+    )
     val deadlines = toledo.calendar.filter { it.end > state.now }.take(5)
     val courses = toledo.courses.filter { it.name.contains(query.trim(), true) || it.code.contains(query.trim(), true) }
 
@@ -70,6 +84,7 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { ScreenTitle("Toledo") }
+                    if (toledo.known || toledo.portal != null || toledo.archive != null) TextButton({ leaving = true }) { Text(t("Log out", "Uitloggen", "Se déconnecter")) }
                     if (toledo.loading && toledo.known) CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp))
                     else if (toledo.known) IconButton(actions.refreshToledo) { Icon(Icons.Rounded.Refresh, t("Refresh", "Vernieuwen", "Actualiser")) }
                 }
@@ -119,7 +134,6 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
                     items(portal.courses, key = { "portal ${it.id}" }) { CourseRow(it, onClick = null) }
                 }
             }
-            if (toledo.known || toledo.portal != null || toledo.archive != null) item { TextButton(actions.logOutToledo) { Text(t("Log out of Toledo", "Uitloggen bij Toledo", "Se déconnecter de Toledo")) } }
         }
     }
 }

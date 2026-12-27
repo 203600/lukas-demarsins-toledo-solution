@@ -113,6 +113,19 @@ class ScreensTest {
         screen("saving", Page.TOLEDO, toledo = busy, course = archived[0].id) { onNodeWithText("Saving file 1 of 9").assertIsDisplayed() }
     }
 
+    @Test fun `asks before logging out, because that erases the files`() {
+        var out = 0
+        screen("log-out", Page.TOLEDO, actions = UiActions(logOutToledo = { out++ })) {
+            onNodeWithText("Log out").performClick()
+            onNodeWithText("Cancel").performClick()
+            assertEquals(0, out)
+            onNodeWithText("Log out").performClick()
+            onNodeWithText("Log out and erase").performClick()
+        }
+        assertEquals(1, out)
+        screen("not-logged-in", Page.TOLEDO, toledo = ToledoState()) { onNodeWithText("Log out").assertDoesNotExist() }
+    }
+
     @Test fun `shows how far saving is`() {
         Lang.use("nl")
         assertEquals("Bestand 3 van 48 bewaren: Part 0.pdf (12 MB)", savingText(Saving("c", done = 2, total = 48, name = "Part 0.pdf", bytes = 12_400_000)))
