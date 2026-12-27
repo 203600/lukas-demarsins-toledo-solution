@@ -1,8 +1,16 @@
 # Lukas Demarsin's Toledo solution
 
+[Nederlands](README.nl.md)
+
 Toledo, your timetable and your exams in one Windows app, for students of KU Leuven. In English, Dutch and French.
 
 **This is not an official app of KU Leuven.** KU Leuven didn't make it, doesn't check it and can't help you with it.
+
+![A course next to the list of courses](docs/course.png)
+
+![A week in the agenda](docs/week.png)
+
+The courses in these pictures are made up.
 
 ## What it does
 
@@ -48,13 +56,15 @@ To check that your download is the same file as on this page, run `Get-FileHash 
 
 **What nobody can promise.** KU Leuven can change its sites, and then something can stop working or show the wrong thing. For what really matters, such as the hour of an exam or a deadline, check Toledo or KU Loket itself.
 
-Found a safety problem? Report it privately under [Security](../../security/advisories/new), not in a public issue.
+Found a safety problem? See [SECURITY.md](SECURITY.md).
 
 ## Change it yourself
 
-With Java 21: `./gradlew run` starts the app on Windows, `./gradlew test` tests it, and `./gradlew packageMsi` makes the installer. The name and version of the app are in `gradle.properties`. For a release, raise `appVersion` there and push a tag with the same version, such as `v0.1.0`. GitHub then builds, tests and publishes the installer.
+With Java 21: `./gradlew run` starts the app on Windows, `./gradlew test` tests it, and `./gradlew packageMsi` makes the installer. The tests use a pretend KU Leuven on your own computer, so they never touch the real sites. The name and version of the app are in `gradle.properties`. For a release, raise `appVersion` there and push a tag with the same version, such as `v0.1.0`. GitHub then builds, tests and publishes the installer.
 
 - `data/` reads Toledo, KU Loket and the libraries, and stores things on the computer
 - `web/` shows KU Leuven's pages with WebView2, and holds the login
 - `ui/` has the screens
 - `Main.kt` starts it all
+
+Never put real course files, names, student numbers, cookies or calendar links in the code, the tests, a picture or an issue. The build checks every library against `gradle/verification-metadata.xml`. After you change one, run `./gradlew --write-verification-metadata sha256 test` and look at what changed.

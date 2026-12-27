@@ -12,6 +12,9 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.SpanStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -69,12 +72,15 @@ class ScreensTest {
         override suspend fun grades(courseId: String) = listOf(Grade("g", "Lab 1", "14 / 20", null))
     }
 
+    /** 2 gives sharper pictures for docs/. */
+    private val scale = System.getenv("SHOT_SCALE")?.toInt() ?: 1
+
     @Before fun english() = Lang.use("en")
 
     private fun screen(name: String, page: Page, state: AppState = this.state, toledo: ToledoState = this.toledo, width: Int = 1240, height: Int = 820, course: String? = null, actions: UiActions = UiActions(), steps: androidx.compose.ui.test.DesktopComposeUiTest.(BackSteps) -> Unit = {}) =
-        runDesktopComposeUiTest(width, height) {
+        runDesktopComposeUiTest(width * scale, height * scale) {
             val back = BackSteps()
-            setContent { AppTheme(state.darkMode) { Root(state, toledo, source, actions, back, page, course) } }
+            setContent { CompositionLocalProvider(LocalDensity provides Density(scale.toFloat())) { AppTheme(state.darkMode) { Root(state, toledo, source, actions, back, page, course) } } }
             steps(back)
             waitForIdle()
             val folder = File(System.getProperty("shots")).apply { mkdirs() }
