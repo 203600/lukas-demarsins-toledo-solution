@@ -44,7 +44,7 @@ interface WebPage {
 /** What to open, and what to do with it. */
 class PageRequest(
     val url: String,
-    /** Hidden pages work out of sight, such as for reading the timetable, and stop after a while. */
+    /** Hidden pages work out of sight, such as for reading the exams, and stop after a while. */
     val visible: Boolean = true,
     /** Shown instead of the page at [url], for a video. */
     val html: String? = null,

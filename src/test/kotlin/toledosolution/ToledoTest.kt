@@ -2,7 +2,6 @@ package toledosolution
 
 import toledosolution.data.ContentKind
 import toledosolution.data.Course
-import toledosolution.data.KuLoket
 import toledosolution.data.NotSignedIn
 import toledosolution.data.Toledo
 import toledosolution.data.ToledoRefused
@@ -61,10 +60,7 @@ class ToledoTest {
               {"id":2,"title":"New slides","source":"Dynamics","sourceId":"U1","subType":"gradebook","read":true,"date":1800000000000,"dismissed":false},
               {"id":3,"title":"Gone","source":"Dynamics","date":1800000000001,"dismissed":true}]""",
         )
-        assertEquals(null, toledo.portal().unreadMail)
-        answer("/portal/api/emails/unread", """{"origin":"x","value":7}""")
         val portal = toledo.portal()
-        assertEquals(7, portal.unreadMail)
         assertEquals(listOf("Students" to true, "Dynamics" to false), portal.courses.map { it.name to it.community })
         assertEquals(listOf("New slides", "Old"), portal.updates.map { it.title })
         assertEquals(ToledoUpdate("2", "New slides", "Dynamics", "U1", UpdateKind.GRADE, Instant.ofEpochMilli(1800000000000), true), portal.updates[0])
@@ -161,14 +157,4 @@ class ToledoTest {
         assertThrows(NotSignedIn::class.java) { runBlocking { expired.userId() } }
     }
 
-    @Test fun `finds the timetable link in KU Loket's answer`() {
-        assertEquals(
-            "https://cloud.timeedit.net/s.ics?x=1",
-            KuLoket.link("""{"d":{"results":[{"Studentid":"1","Schedulelink":"https://cloud.timeedit.net/s.ics?x=1"}]}}"""),
-        )
-        assertEquals("", KuLoket.link("""{"d":{"results":[{"Studentid":"1","Schedulelink":""}]}}"""))
-        assertEquals(null, KuLoket.link("Login to KU Loket"))
-        assertEquals(true, KuLoket.isFeed(KuLoket.FEED))
-        assertEquals(false, KuLoket.isFeed("https://idp.kuleuven.be/idp/profile/SAML2/POST/SSO"))
-    }
 }

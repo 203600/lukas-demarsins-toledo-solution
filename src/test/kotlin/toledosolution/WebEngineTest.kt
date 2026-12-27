@@ -29,7 +29,6 @@ import toledosolution.web.WebEngine
 import toledosolution.web.WindowsVault
 import toledosolution.web.importExams
 import toledosolution.web.importPortal
-import toledosolution.web.importTimetable
 import toledosolution.web.play
 import toledosolution.web.show
 import java.awt.Rectangle
@@ -56,7 +55,7 @@ class WebEngineTest {
     private val external = ConcurrentLinkedQueue<String>()
 
     private val results = PageResults(
-        timetable = { events += "timetable $it" }, exams = { events += "exams ${it?.map { exam -> exam.title }}" }, printCredit = { events += "credit $it" },
+        exams = { events += "exams ${it?.map { exam -> exam.title }}" },
         portalLogin = { events += "portal $it" }, closed = { events += "closed $it" },
     )
 
@@ -126,14 +125,12 @@ class WebEngineTest {
         assertNotNull(jar.all.first { it.name == "known" }.expires)
         assertFalse("toledo" in String(file.readBytes(), Charsets.ISO_8859_1))
 
-        first.importTimetable(results)
-        assertEquals("timetable https://example.org/me.ics", next("timetable"))
         first.importExams(results)
         assertEquals("exams [Dynamics]", next("exams"))
         first.importPortal(results)
         assertEquals("portal true", next("portal"))
-        first.show(KuLoket.FEED, results)
-        assertEquals(setOf("timetable https://example.org/me.ics", "closed ${KuLoket.FEED}"), setOf(next("feed"), next("feed closed")))
+        first.show(KuLoket.EXAMS, results)
+        assertEquals(setOf("exams [Dynamics]", "closed ${KuLoket.EXAMS}"), setOf(next("feed"), next("feed closed")))
 
         // Links out of the app don't open next to the login.
         first.show("https://www.kuleuven.be/leave", results)

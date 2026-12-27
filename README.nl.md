@@ -2,25 +2,25 @@
 
 [English](README.md)
 
-Toledo, je lessenrooster en je examens in één Windows-app, voor studenten van KU Leuven. In het Nederlands, Engels en Frans.
+Je vakken op Toledo en je examens in één Windows-app, voor studenten van KU Leuven. In het Nederlands, Engels en Frans.
 
 **Dit is geen officiële app van KU Leuven.** KU Leuven heeft de app niet gemaakt, controleert hem niet en kan je er niet mee helpen.
 
 ![Een vak naast de lijst met vakken](docs/course.png)
 
-![Een week in de agenda](docs/week.png)
+De vakken op deze foto zijn verzonnen.
 
-De vakken op deze foto's zijn verzonnen.
+Dit is een tijdelijke oplossing, voor zolang Toledo problemen heeft.
+
+**De eerste keer is traag.** De app laadt dan je vakken, en het archief van KU Leuven heeft tijd nodig. Wat geladen is, blijft op je eigen computer staan. Daarna gaat het snel.
 
 ## Wat de app doet
 
 - **Toledo**: je vakken, bestanden, aankondigingen, punten en deadlines, en wat er nieuw is
 - **Zonder internet**: bewaart de bestanden van je vakken op je computer. Ook video's, als je dat aanzet.
 - **Als Toledo plat ligt**: opent het tijdelijke archief van KU Leuven, als dat er is
-- **Agenda**: een week met je lessen, deadlines en wat je zelf toevoegt
 - **Examens**: je rooster uit KU Loket, met hoelang je nog hebt
-- **Bibliotheken**: hoe druk het er is, en een plaats reserveren
-- **Printen, Mail en KU Loket** met dezelfde login
+- **KU Loket** met dezelfde login
 - **Herinneringen** als meldingen van Windows, als je ze aanzet
 
 ## Installeren
@@ -50,7 +50,7 @@ Je hoeft geen beheerder te zijn. Voor een nieuwe versie installeer je het nieuwe
 
 **Bestanden van Toledo.** Ze krijgen hetzelfde merkteken als bestanden van het internet, zodat Word ze beveiligd opent. De app start nooit programma's of scripts uit een vak. Hij toont enkel waar ze staan.
 
-**Met welke sites de app praat.** KU Leuven, de agendalink uit je KU Loket voor je lessenrooster, en GitHub om te zien of er een nieuwere versie is. Mail opent Outlook van Microsoft. Een pagina van KU Leuven kan dingen van andere sites laden, net als in een browser. Het browserdeel is van Microsoft, en kijkt net als Edge bij Microsoft na of een adres gevaarlijk is.
+**Met welke sites de app praat.** KU Leuven en GitHub om te zien of er een nieuwere versie is. Een pagina van KU Leuven kan dingen van andere sites laden, net als in een browser. Het browserdeel is van Microsoft, en kijkt net als Edge bij Microsoft na of een adres gevaarlijk is.
 
 **Toledo sparen.** De app bewaart één bestand tegelijk met een pauze ertussen, kijkt elk vak hoogstens een keer per dag na, en stopt als Toledo het te druk heeft. Uit het tijdelijke archief van KU Leuven downloadt hij nooit iets uit zichzelf.
 

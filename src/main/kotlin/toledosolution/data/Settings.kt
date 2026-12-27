@@ -8,8 +8,6 @@ data class Settings(
     val language: String? = null,
     /** Minutes before the start that a reminder comes, for each kind that has reminders. */
     val reminders: Map<PlanKind, Int> = emptyMap(),
-    /** The library at the top of the list. */
-    val favouriteLibrary: String? = null,
     /** Notifications for what is new on Toledo. */
     val toledoNews: Boolean = false,
     /** Saves the files of all courses by itself. */
@@ -27,7 +25,6 @@ data class Settings(
     fun write(): String = JSONObject()
         .putOpt("language", language)
         .put("reminders", JSONObject(reminders.mapKeys { it.key.name }))
-        .putOpt("favouriteLibrary", favouriteLibrary)
         .put("toledoNews", toledoNews)
         .put("toledoSave", toledoSave).put("toledoSaveVideos", toledoSaveVideos).put("toledoSpace", toledoSpace).putOpt("ownComputer", ownComputer)
         .toString()
@@ -39,7 +36,6 @@ data class Settings(
             Settings(
                 language = o.optString("language").ifEmpty { null },
                 reminders = PlanKind.entries.filter { reminders.has(it.name) }.associateWith { reminders.getInt(it.name) },
-                favouriteLibrary = o.optString("favouriteLibrary").ifEmpty { null },
                 toledoNews = o.optBoolean("toledoNews"),
                 toledoSave = o.optBoolean("toledoSave", true),
                 toledoSaveVideos = o.optBoolean("toledoSaveVideos"),

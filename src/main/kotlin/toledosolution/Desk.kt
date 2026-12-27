@@ -18,7 +18,6 @@ import toledosolution.web.PageResults
 import toledosolution.web.WebEngine
 import toledosolution.web.importExams
 import toledosolution.web.importPortal
-import toledosolution.web.importTimetable
 import toledosolution.web.opensInApp
 import toledosolution.web.play
 import toledosolution.web.show
@@ -34,19 +33,16 @@ class Desk(
     private fun <T> later(block: (T) -> Unit): (T) -> Unit = { value -> scope.launch { block(value) } }
 
     private val results = PageResults(
-        timetable = later(model::timetableFound), exams = later(model::examsFound), printCredit = later(model::printCreditFound), portalLogin = later(toledo::portalLoginDone),
+        exams = later(model::examsFound), portalLogin = later(toledo::portalLoginDone),
         closed = later { url ->
             if ("kuleuven" in url) toledo.refresh()
-            if (url == KuLoket.AGENDA_SYNC) model.importTimetable()
         },
     )
 
     fun signedIn() {
-        model.importTimetable()
         model.importExams()
     }
 
-    fun importTimetable() = web.importTimetable(results)
     fun importExams() = web.importExams(results)
     fun importPortal() = web.importPortal(results)
 
@@ -58,13 +54,13 @@ class Desk(
     }
 
     /** The student asked for the exams, so the app says what it found. */
-    private fun PageResults.telling() = PageResults(timetable, {
+    private fun PageResults.telling() = PageResults({
         exams(it)
         val count = it.orEmpty().size
         scope.launch {
             model.show(if (count == 0) t("KU Loket has no exams for you yet", "KU Loket heeft nog geen examens voor jou", "KU Loket n'a pas encore d'examens pour toi") else t("Exams found: $count", "Examens gevonden: $count", "Examens trouvés : $count"))
         }
-    }, printCredit, portalLogin, closed)
+    }, portalLogin, closed)
 
     /** Opens a file from Toledo. A video plays without downloading it, unless the student wants the [whole] file. */
     private fun download(url: String, name: String?, whole: Boolean = false) {
@@ -122,8 +118,6 @@ class Desk(
         },
         savePersonal = model::savePersonal,
         deletePersonal = model::deletePersonal,
-        connect = model::connect,
-        disconnect = model::disconnect,
         refreshToledo = toledo::refresh,
         logOutToledo = toledo::logOut,
         saveCourse = { course -> toledo.save(course) { model.show(it) } },

@@ -41,7 +41,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import toledosolution.data.Disk
 import toledosolution.data.Kept
 import toledosolution.data.Opener
@@ -58,7 +57,6 @@ import java.awt.event.MouseEvent
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
-import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
@@ -128,7 +126,6 @@ fun main() {
             }
         }
         LaunchedEffect(toledoState.signedIn) { if (toledoState.signedIn) desk.signedIn() }
-        LaunchedEffect(state.timetableImport) { if (state.timetableImport == TimetableImportState.LOADING) desk.importTimetable() }
         LaunchedEffect(state.examImport) { if (state.examImport) desk.importExams() }
         LaunchedEffect(toledoState.portalLogin, toledoState.signedIn, toledoState.down) {
             if (toledoState.portalLogin && (toledoState.signedIn || toledoState.down)) desk.importPortal()

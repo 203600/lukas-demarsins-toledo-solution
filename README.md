@@ -2,25 +2,25 @@
 
 [Nederlands](README.nl.md)
 
-Toledo, your timetable and your exams in one Windows app, for students of KU Leuven. In English, Dutch and French.
+Your Toledo courses and your exams in one Windows app, for students of KU Leuven. In English, Dutch and French.
 
 **This is not an official app of KU Leuven.** KU Leuven didn't make it, doesn't check it and can't help you with it.
 
 ![A course next to the list of courses](docs/course.png)
 
-![A week in the agenda](docs/week.png)
+The courses in this picture are made up.
 
-The courses in these pictures are made up.
+This is a temporary solution, for as long as Toledo has problems.
+
+**The first time is slow.** The app then loads your courses, and KU Leuven's archive takes its time. What it loaded stays on your own computer, so after that it is fast.
 
 ## What it does
 
 - **Toledo**: your courses, files, announcements, grades and deadlines, and what's new
 - **Without internet**: saves the files of your courses on your computer. Videos too, if you turn that on.
 - **When Toledo is down**: opens KU Leuven's temporary archive, if there is one
-- **Agenda**: a week with your classes, deadlines and what you add yourself
 - **Exams**: your schedule from KU Loket, with a countdown
-- **Libraries**: how busy they are, and booking a seat
-- **Print, Mail and KU Loket** with the same login
+- **KU Loket** with the same login
 - **Reminders** as Windows notifications, if you turn them on
 
 ## Install
@@ -52,7 +52,7 @@ To check that your download is the same file as on this page, run `Get-FileHash 
 
 **Files from Toledo.** They get the same mark as files from the internet, so Word opens them protected. The app never starts programs or scripts that are in a course. It only shows you where they are.
 
-**Which sites the app contacts.** KU Leuven, the calendar link in your KU Loket for your timetable, and GitHub to see if there is a newer version. Mail opens Microsoft's Outlook. A page from KU Leuven can load things from other sites, just like in a browser. The browser part is Microsoft's, and like Edge it checks with Microsoft whether an address is known to be dangerous.
+**Which sites the app contacts.** KU Leuven and GitHub to see if there is a newer version. A page from KU Leuven can load things from other sites, just like in a browser. The browser part is Microsoft's, and like Edge it checks with Microsoft whether an address is known to be dangerous.
 
 **Being kind to Toledo.** The app saves one file at a time with a pause in between, checks each course at most once a day, and stops when Toledo is too busy. It never downloads from KU Leuven's temporary archive by itself.
 
@@ -64,7 +64,7 @@ Found a safety problem? See [SECURITY.md](SECURITY.md).
 
 With Java 21: `./gradlew run` starts the app on Windows, `./gradlew test` tests it, and `./gradlew packageMsi` makes the installer. The tests use a pretend KU Leuven on your own computer, so they never touch the real sites. The name and version of the app are in `gradle.properties`. For a release, raise `appVersion` there and push a tag with the same version, such as `v0.1.0`. GitHub then builds, tests and publishes the installer.
 
-- `data/` reads Toledo, KU Loket and the libraries, and stores things on the computer
+- `data/` reads Toledo and KU Loket, and stores things on the computer
 - `web/` shows KU Leuven's pages with WebView2, and holds the login
 - `ui/` has the screens
 - `Main.kt` starts it all

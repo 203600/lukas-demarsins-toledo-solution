@@ -123,8 +123,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
         val news = courses.orEmpty().take(NEWS_COURSES).mapNotNull { quietly { saved.announcements(it, NEWS_EACH) } }
         mutable.update {
             it.copy(
-                // The number of unread emails changes all the time.
-                portal = portal?.copy(unreadMail = null), userId = userId.takeIf { courses != null }, courses = courses.orEmpty(),
+                portal = portal, userId = userId.takeIf { courses != null }, courses = courses.orEmpty(),
                 news = latest(news), calendar = store.deadlines, signedIn = false, keptAt = saved.keptAt,
             )
         }

@@ -44,7 +44,7 @@ Test-App 'the start'
 
 # Clicks through all screens of the app itself, because the tests don't run with the installed parts.
 $window = (Get-Process | Where-Object { $_.Path -eq $exe.FullName -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle
-$screens = [ordered]@{ agenda = 100; exams = 160; libraries = 220; print = 280; toledo = 40 }
+$screens = [ordered]@{ exams = 100; toledo = 40 }
 foreach ($screen in $screens.Keys) {
     $point = New-Object System.Drawing.Point 56, $screens[$screen]
     [Win.Api]::ClientToScreen($window, [ref]$point) | Out-Null

@@ -28,8 +28,8 @@ data class ToledoUpdate(
     val id: String, val title: String, val course: String, val courseCode: String?, val kind: UpdateKind, val posted: Instant?, val read: Boolean = false,
 )
 
-/** What KU Leuven's own start page for Toledo knows. [unreadMail] is null when it doesn't say. */
-data class Portal(val courses: List<Course>, val updates: List<ToledoUpdate>, val unreadMail: Int? = null)
+/** What KU Leuven's own start page for Toledo knows. */
+data class Portal(val courses: List<Course>, val updates: List<ToledoUpdate>)
 
 enum class ContentKind { FOLDER, DOCUMENT, FILE, LINK, TASK, OTHER }
 
@@ -178,7 +178,6 @@ class Toledo(
                 start = (if (deadline) end else start).atZone(zone).toLocalDateTime(),
                 end = end.atZone(zone).toLocalDateTime(),
                 location = it.text("location") ?: it.text("calendarName"),
-                source = CalendarSource.TOLEDO,
             )
         }.sortedBy { it.start }
     }
@@ -270,15 +269,7 @@ class Toledo(
                 it.optLong("date").takeIf { ms -> ms > 0 }?.let(Instant::ofEpochMilli), it.optBoolean("read"),
             )
         }.distinctBy { it.id }.sortedByDescending { it.posted ?: Instant.EPOCH }.take(MAX_UPDATES)
-        // Without this number, the rest is still useful.
-        val mail = try {
-            JSONObject(getText("$portalBase/portal/api/emails/unread")).number("value")?.toInt()
-        } catch (_: IOException) {
-            null
-        } catch (_: JSONException) {
-            null
-        }
-        return Portal(courses, updates, mail)
+        return Portal(courses, updates)
     }
 
     private fun updateKind(event: JSONObject) = when (event.text("subType")) {

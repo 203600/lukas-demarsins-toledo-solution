@@ -47,7 +47,7 @@ class Background(
     companion object {
         /** Shows the reminders that became due since the last time, unless the item already started. */
         fun remind(store: Store, state: AppState, deadlines: List<CalendarEntry>, now: LocalDateTime, notify: (String, String) -> Unit) {
-            val items = Plan.items(state.calendar + deadlines, state.personal, state.loketExams, now)
+            val items = Plan.items(deadlines, state.personal, state.loketExams, now)
             val since = store.remindedUntil?.takeIf { it < now } ?: now
             Plan.reminders(items, state.settings.reminders, since).filter { it.at <= now && it.item.start > now }.forEach { notify(it.item.title, it.item.describe(now)) }
             store.remindedUntil = now
@@ -60,8 +60,6 @@ class Background(
 
 val PlanKind.label
     get() = when (this) {
-        PlanKind.CLASS -> t("Class", "Les", "Cours")
         PlanKind.DEADLINE -> t("Deadline", "Deadline", "Échéance")
-        PlanKind.PERSONAL -> t("Personal", "Persoonlijk", "Personnel")
         PlanKind.EXAM -> t("Exam", "Examen", "Examen")
     }

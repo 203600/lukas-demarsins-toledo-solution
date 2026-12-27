@@ -16,11 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ManageAccounts
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,7 +33,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,16 +41,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import toledosolution.AppState
-import toledosolution.TimetableImportState
 import toledosolution.ToledoState
 import toledosolution.data.Announcement
 import toledosolution.data.Archive
 import toledosolution.data.Course
-import toledosolution.data.KuLoket
 import toledosolution.data.Toledo
 import toledosolution.data.ToledoUpdate
 import toledosolution.data.UpdateKind
@@ -86,14 +79,13 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
             if (!toledo.signedIn && !archived && !(toledo.loading && toledo.known)) item { state.settings.ownComputer?.let { LoginCard(toledo, it, actions) } ?: ComputerCard(actions) }
             if (state.settings.ownComputer != null) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ToledoTile("Mail", Icons.Rounded.Mail, Modifier.weight(1f), toledo.portal?.unreadMail ?: 0) { actions.open(Links.MAIL) }
                     ToledoTile("KU Loket", Icons.Rounded.ManageAccounts, Modifier.weight(1f)) { actions.open(Links.KU_LOKET) }
                 }
             }
             if (toledo.archived.isNotEmpty()) {
                 item { SectionTitle(t("Toledo archive", "Toledo-archief", "Archives de Toledo")) }
                 if (archived) item { ToledoDown(toledo, actions) }
-                item { EmptyNote(t("The files and lesson recordings of your courses. KU Leuven offers these while Toledo is down, and asks to only open what you need now. Files can be up to 4 weeks old.", "De bestanden en lesopnames van je vakken. KU Leuven biedt ze aan zolang Toledo plat ligt, en vraagt om enkel te openen wat je nu nodig hebt. Bestanden kunnen tot 4 weken oud zijn.", "Les fichiers et enregistrements de tes cours. KU Leuven les propose tant que Toledo est en panne, et demande de n'ouvrir que ce qu'il te faut maintenant. Les fichiers peuvent dater de 4 semaines.")) }
+                item { EmptyNote(t("The files and lesson recordings of your courses. KU Leuven offers these while Toledo is down, and asks to only open what you need now. Files can be up to 4 weeks old. Loading is slow the first time, and fast after that.", "De bestanden en lesopnames van je vakken. KU Leuven biedt ze aan zolang Toledo plat ligt, en vraagt om enkel te openen wat je nu nodig hebt. Bestanden kunnen tot 4 weken oud zijn. Laden is de eerste keer traag, en daarna snel.", "Les fichiers et enregistrements de tes cours. KU Leuven les propose tant que Toledo est en panne, et demande de n'ouvrir que ce qu'il te faut maintenant. Les fichiers peuvent dater de 4 semaines. Le chargement est lent la première fois, puis rapide.")) }
                 items(toledo.archived, key = { it.id }) { CourseRow(it) { onCourse(it.id) } }
                 item { TextButton({ actions.open(Archive.LOGIN) }) { Text(t("Log in to the archive again", "Log opnieuw in bij het archief", "Se reconnecter aux archives")) } }
             }
@@ -104,7 +96,7 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
                 if (deadlines.isEmpty()) item { EmptyNote(t("Nothing due in the coming weeks.", "De komende weken hoef je niets in te dienen.", "Rien à remettre dans les prochaines semaines.")) }
                 deadlines.groupBy { it.start.toLocalDate() }.forEach { (day, entries) ->
                     item { Text(day.relative(state.today), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    items(entries) { DayItemRow(DayItem.Entry(it), day) }
+                    items(entries) { DeadlineRow(it) }
                 }
                 item { SectionTitle(t("Courses", "Vakken", "Cours")) }
                 if (toledo.courses.size > 6) item {
@@ -127,8 +119,6 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
                     items(portal.courses, key = { "portal ${it.id}" }) { CourseRow(it, onClick = null) }
                 }
             }
-            if (state.settings.ownComputer != null) item { SectionTitle(t("Class timetable", "Lessenrooster", "Horaire de cours")) }
-            if (state.settings.ownComputer != null) item { TimetableCard(state, actions) }
             if (toledo.known || toledo.portal != null || toledo.archive != null) item { TextButton(actions.logOutToledo) { Text(t("Log out of Toledo", "Uitloggen bij Toledo", "Se déconnecter de Toledo")) } }
         }
     }
@@ -200,18 +190,13 @@ private fun ComputerCard(actions: UiActions) {
 }
 
 @Composable
-private fun ToledoTile(label: String, icon: ImageVector, modifier: Modifier, unread: Int = 0, onClick: () -> Unit) {
+private fun ToledoTile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
     Card(onClick, modifier, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(
             Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 4.dp),
             Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally,
         ) {
-            BadgedBox({
-                if (unread > 0) {
-                    val description = t("$unread unread", "$unread ongelezen", "$unread non lus")
-                    Badge(Modifier.semantics { contentDescription = description }) { Text(if (unread > 99) "99+" else "$unread") }
-                }
-            }) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
@@ -289,48 +274,6 @@ fun AnnouncementCard(announcement: Announcement, showCourse: Boolean, actions: U
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
             )
             if (open) Box(Modifier.padding(top = 8.dp)) { TeacherContent(announcement.html, actions.openLink) }
-        }
-    }
-}
-
-@Composable
-private fun TimetableCard(state: AppState, actions: UiActions) {
-    val linked = state.hasTimetable
-    val loading = !linked && (state.timetableImport == TimetableImportState.LOADING || state.connecting)
-    var open by rememberSaveable(linked) { mutableStateOf(false) }
-    // Not saved across process death, because the link gives access to the student's calendar.
-    var link by remember(linked) { mutableStateOf("") }
-    Card(colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (linked) t("In your agenda", "In je agenda", "Dans ton agenda") else if (loading) t("Loading from KU Loket…", "Laden uit KU Loket…", "Chargement depuis KU Loket…") else t("Not in your agenda yet", "Nog niet in je agenda", "Pas encore dans ton agenda"),
-                    Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                )
-                if (linked) TextButton({ actions.disconnect() }) { Text(t("Remove", "Verwijderen", "Retirer")) }
-                if (loading) CircularProgressIndicator(Modifier.size(24.dp))
-            }
-            if (!linked && !loading) {
-                if (state.timetableImport == TimetableImportState.NO_LINK) {
-                    Text(t("KU Loket has no calendar for you yet. Turn on Agenda Sync there, then close the page.", "KU Loket heeft nog geen agenda voor jou. Zet daar Agenda Sync aan en sluit dan de pagina.", "KU Loket n'a pas encore d'agenda pour toi. Active Agenda Sync là-bas, puis ferme la page."))
-                    Button({ actions.open(KuLoket.AGENDA_SYNC) }, Modifier.fillMaxWidth()) { Text(t("Turn on in KU Loket", "Aanzetten in KU Loket", "Activer dans KU Loket")) }
-                } else {
-                    if (state.timetableImport == TimetableImportState.FAILED) Text(t("KU Loket needs you to log in once more.", "Je moet nog eens inloggen bij KU Loket.", "Tu dois te connecter encore une fois à KU Loket."))
-                    Button({ actions.open(KuLoket.FEED) }, Modifier.fillMaxWidth()) { Text(t("Load my timetable", "Mijn lessenrooster laden", "Charger mon horaire")) }
-                }
-                TextButton({ open = !open }) { Text(if (open) t("Close", "Sluiten", "Fermer") else t("Use a calendar link instead", "Gebruik een agendalink", "Utiliser un lien d'agenda")) }
-            }
-            if (open && !linked) {
-                OutlinedTextField(
-                    link, { link = it }, Modifier.fillMaxWidth(),
-                    label = { Text(t("Calendar link", "Agendalink", "Lien d'agenda")) }, placeholder = { Text("https://…/calendar.ics") }, singleLine = true,
-                )
-                Text(
-                    t("The link stays on this computer. Anyone who has it can read your timetable, so don't share it.", "De link blijft op deze computer. Wie de link heeft, kan je rooster lezen, dus deel hem niet.", "Le lien reste sur cet ordinateur. Toute personne qui l'a peut lire ton horaire, donc ne le partage pas."),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-                )
-                Button({ actions.connect(link) }, enabled = link.isNotBlank() && !loading) { Text(t("Save link", "Link bewaren", "Enregistrer le lien")) }
-            }
         }
     }
 }

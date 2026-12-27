@@ -35,16 +35,12 @@ import toledosolution.t
 
 /** The kinds that can have reminders, with the times to choose from in minutes. */
 private val reminderChoices = listOf(
-    PlanKind.CLASS to listOf(10, 15, 30, 60),
     PlanKind.DEADLINE to listOf(60, 180, 1440, 2880),
-    PlanKind.PERSONAL to listOf(10, 15, 30, 60),
     PlanKind.EXAM to listOf(60, 120, 1440, 2880),
 )
 
 private fun reminderName(kind: PlanKind) = when (kind) {
-    PlanKind.CLASS -> t("Classes", "Lessen", "Cours")
     PlanKind.DEADLINE -> t("Toledo deadlines", "Toledo-deadlines", "Échéances Toledo")
-    PlanKind.PERSONAL -> t("Your own items", "Je eigen items", "Tes propres éléments")
     PlanKind.EXAM -> t("Exams", "Examens", "Examens")
 }
 
@@ -194,9 +190,9 @@ private fun DataCard(actions: UiActions) {
     var asking by remember { mutableStateOf(false) }
     SettingsCard {
         Text(t(
-            "Logging out of Toledo doesn't remove your timetable, exams and print credit from this computer. This button does.",
-            "Als je uitlogt bij Toledo, blijven je lessenrooster, examens en printkrediet op deze computer staan. Met deze knop wis je alles.",
-            "Quand tu te déconnectes de Toledo, ton horaire, tes examens et ton crédit d'impression restent sur cet ordinateur. Ce bouton efface tout.",
+            "Logging out of Toledo doesn't remove your exams from this computer. This button does.",
+            "Als je uitlogt bij Toledo, blijven je examens op deze computer staan. Met deze knop wis je alles.",
+            "Quand tu te déconnectes de Toledo, tes examens restent sur cet ordinateur. Ce bouton efface tout.",
         ))
         OutlinedButton({ asking = true }) { Text(t("Erase all my data", "Wis al mijn gegevens", "Effacer toutes mes données"), color = MaterialTheme.colorScheme.error) }
         TextButton({ actions.openLink(AppUpdate.PRIVACY) }) { Text(t("How the app handles your data", "Hoe de app met je gegevens omgaat", "Comment l'appli traite tes données")) }
@@ -206,9 +202,9 @@ private fun DataCard(actions: UiActions) {
         title = { Text(t("Erase everything?", "Alles wissen?", "Tout effacer ?")) },
         text = {
             Text(t(
-                "This removes your logins, timetable, exams, own agenda items and settings from this computer. You can't undo it. The app then closes. Nothing changes in Toledo.",
-                "Dit verwijdert je logins, lessenrooster, examens, eigen agenda-items en instellingen van deze computer. Je kunt het niet ongedaan maken. De app sluit daarna. In Toledo verandert er niets.",
-                "Cela supprime tes connexions, ton horaire, tes examens, tes propres éléments et réglages de cet ordinateur. C'est irréversible. L'appli se ferme ensuite. Rien ne change dans Toledo.",
+                "This removes your logins, courses, exams and settings from this computer. You can't undo it. The app then closes. Nothing changes in Toledo.",
+                "Dit verwijdert je logins, vakken, examens en instellingen van deze computer. Je kunt het niet ongedaan maken. De app sluit daarna. In Toledo verandert er niets.",
+                "Cela supprime tes connexions, tes cours, tes examens et tes réglages de cet ordinateur. C'est irréversible. L'appli se ferme ensuite. Rien ne change dans Toledo.",
             ))
         },
         confirmButton = {

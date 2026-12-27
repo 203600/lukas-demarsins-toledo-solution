@@ -3,17 +3,15 @@ package toledosolution.web
 import toledosolution.data.Archive
 import toledosolution.data.Exam
 import toledosolution.data.KuLoket
-import toledosolution.data.PrintCredit
 import toledosolution.data.Toledo
 import toledosolution.data.VideoStream
-import toledosolution.ui.Links
 import java.net.URI
 
 /** Sites that open in a window of the app, so that they share one login with it. Others open in the student's own browser. */
 fun opensInApp(url: String): Boolean {
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
     val host = uri.host ?: return false
-    return uri.scheme == "https" && listOf("kuleuven.be", "kuleuven.cloud", "outlook.office.com").any { host == it || host.endsWith(".$it") }
+    return uri.scheme == "https" && listOf("kuleuven.be", "kuleuven.cloud").any { host == it || host.endsWith(".$it") }
 }
 
 /** True when [address] is the page that a login started with [loginUrl] ends on. */
@@ -28,10 +26,7 @@ private fun host(address: String) = runCatching { URI(address.substringBefore('?
 
 /** What the pages can tell the rest of the app. These run on the thread of the pages. */
 class PageResults(
-    /** The link, or an empty text when there is none yet. Null when KU Loket couldn't be read. */
-    val timetable: (String?) -> Unit,
     val exams: (List<Exam>?) -> Unit,
-    val printCredit: (String) -> Unit,
     val portalLogin: (Boolean) -> Unit,
     val closed: (url: String) -> Unit,
 )
@@ -44,18 +39,12 @@ fun WebEngine.show(url: String, results: PageResults) = open(
     PageRequest(url, poll = url in setOf(Toledo.LOGIN, Toledo.PORTAL_LOGIN, Archive.LOGIN), onClosed = { results.closed(url) }) { page ->
         if (loginFinished(url, page.address)) {
             if (signedIn(url, page)) page.close()
-        } else if (url == Links.PRINT && host(page.address).let { it.endsWith(".kuleuven.be") && it != "idp.kuleuven.be" }) {
-            (page.evaluate("return " + PrintCredit.SCRIPT) as? String)?.let(PrintCredit::amount)?.let(results.printCredit)
-        } else if (url == KuLoket.FEED) {
-            timetable(page) { results.timetable(it); page.close() }
         } else if (url == KuLoket.EXAMS) {
             exams(page) { results.exams(it); page.close() }
         }
     },
 )
 
-/** Looks up the timetable link out of sight, which works while the login to KU Leuven is still good. */
-fun WebEngine.importTimetable(results: PageResults) = hidden(KuLoket.FEED, results.timetable) { page, done -> timetable(page, done) }
 
 fun WebEngine.importExams(results: PageResults) = hidden(KuLoket.EXAMS, results.exams) { page, done -> exams(page, done) }
 
@@ -92,10 +81,6 @@ private fun signedIn(url: String, page: WebPage): Boolean {
 /** KU Loket's answer once [page] has one, and not a login page. The browser part draws JSON in its own way, so this asks for it again. */
 private fun answer(page: WebPage): String? =
     if (KuLoket.isFeed(page.address)) page.evaluate("var r=new XMLHttpRequest();r.open('GET',location.href,false);r.send();return r.responseText") as? String else null
-
-private fun timetable(page: WebPage, onLink: (String) -> Unit) {
-    answer(page)?.let(KuLoket::link)?.let(onLink)
-}
 
 /** Asks again without the rooms when KU Loket's answer has no exams in it. */
 private fun exams(page: WebPage, onExams: (List<Exam>) -> Unit) {

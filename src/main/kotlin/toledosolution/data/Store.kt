@@ -14,11 +14,6 @@ class Store(private val disk: Disk) {
         get() = prefs.getBoolean("dark", false)
         set(value) = prefs.put("dark", value)
 
-    /** False after the student removed the timetable, so that it does not come back by itself. */
-    var autoTimetable: Boolean
-        get() = prefs.getBoolean("autoTimetable", true)
-        set(value) = prefs.put("autoTimetable", value)
-
     var settings: Settings
         get() = Settings.read(prefs.getString("settings"))
         set(value) = prefs.put("settings", value.write())
@@ -28,7 +23,7 @@ class Store(private val disk: Disk) {
         get() = prefs.getString("remindedUntil")?.let(LocalDateTime::parse)
         set(value) = prefs.put("remindedUntil", value?.toString())
 
-    /** Toledo's deadlines, kept for the agenda and the reminders. */
+    /** Toledo's deadlines, kept for the reminders. */
     var deadlines: List<CalendarEntry>
         get() = runCatching {
             val array = JSONArray(prefs.getString("deadlines") ?: "[]")
@@ -36,7 +31,7 @@ class Store(private val disk: Disk) {
                 val o = array.getJSONObject(i)
                 CalendarEntry(
                     o.getString("title"), LocalDateTime.parse(o.getString("start")), LocalDateTime.parse(o.getString("end")),
-                    if (o.isNull("location")) null else o.getString("location"), CalendarSource.TOLEDO, o.getBoolean("allDay"),
+                    if (o.isNull("location")) null else o.getString("location"), o.getBoolean("allDay"),
                 )
             }
         }.getOrDefault(emptyList())
@@ -63,16 +58,6 @@ class Store(private val disk: Disk) {
         get() = prefs.getBoolean("backgroundTold", false)
         set(value) = prefs.put("backgroundTold", value)
 
-    var printCredit: PrintCredit?
-        get() {
-            val at = prefs.getString("printCreditAt") ?: return null
-            return PrintCredit(prefs.getString("printCredit") ?: return null, LocalDateTime.parse(at))
-        }
-        set(value) {
-            prefs.put("printCredit", value?.amount)
-            prefs.put("printCreditAt", value?.at?.toString())
-        }
-
     /** From KU Loket. */
     var exams: List<Exam>
         get() = Exam.read(prefs.getString("exams"))
@@ -82,22 +67,9 @@ class Store(private val disk: Disk) {
         get() = prefs.getLong("examsChecked").takeIf { it > 0 }?.let(Instant::ofEpochMilli)
         set(value) = prefs.put("examsChecked", value?.toEpochMilli() ?: 0)
 
-    /** The student's personal link to the timetable. */
-    var timetableLink: String?
-        get() = prefs.getString("timetableLink")
-        set(value) {
-            prefs.put("timetableLink", value)
-            if (value == null) timetableFile.delete()
-        }
-
-    var timetable: String?
-        get() = timetableFile.takeIf { it.exists() }?.readText()
-        set(value) = write(timetableFile, value.orEmpty())
-
-    private val timetableFile get() = File(disk.files, "timetable.ics")
     private val personalFile get() = File(disk.files, "personal.json")
 
-    /** What the student put in the agenda. */
+    /** The exams that the student added. */
     var personal: List<PersonalItem>
         get() = if (personalFile.exists()) PersonalItem.read(personalFile.readText()) else emptyList()
         set(value) = write(personalFile, PersonalItem.write(value))

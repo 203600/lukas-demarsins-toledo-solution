@@ -12,12 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.HistoryEdu
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.LocalLibrary
-import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -50,21 +47,14 @@ import toledosolution.data.Course
 import toledosolution.data.Settings
 import toledosolution.data.PersonalItem
 import toledosolution.t
-import java.time.LocalDate
 
 object Links {
     const val KU_LOKET = "https://www.kuleuven.be/kuloket"
-    const val MAIL = "https://outlook.office.com/mail/"
-    const val PRINT = "https://print.kuleuven.be"
-    const val PRINT_HELP = "https://www.kuleuven.be/print"
 }
 
 enum class Page(private val text: () -> String, val icon: ImageVector) {
     TOLEDO({ "Toledo" }, Icons.Rounded.School),
-    AGENDA({ "Agenda" }, Icons.Rounded.CalendarMonth),
     EXAMS({ t("Exams", "Examens", "Examens") }, Icons.Rounded.HistoryEdu),
-    LIBRARIES({ t("Libraries", "Bibliotheken", "Bibliothèques") }, Icons.Rounded.LocalLibrary),
-    PRINT({ t("Print", "Printen", "Imprimer") }, Icons.Rounded.Print),
     SETTINGS({ t("Settings", "Instellingen", "Réglages") }, Icons.Rounded.Settings);
 
     val label get() = text()
@@ -83,8 +73,6 @@ class UiActions(
     val eraseEverything: () -> Unit = {},
     val savePersonal: (PersonalItem) -> Unit = {},
     val deletePersonal: (Long) -> Unit = {},
-    val connect: (String) -> Unit = {},
-    val disconnect: () -> Unit = {},
     val refreshToledo: () -> Unit = {},
     val logOutToledo: () -> Unit = {},
     val saveCourse: (Course) -> Unit = {},
@@ -109,7 +97,6 @@ fun Root(state: AppState, toledo: ToledoState, source: CourseSource, actions: Ui
     var courseId by rememberSaveable { mutableStateOf(startCourse) }
     // The own agenda item that is being changed, or the day to add one on.
     var openPersonal by rememberSaveable { mutableStateOf<Long?>(null) }
-    var addOn by rememberSaveable { mutableStateOf<LocalDate?>(null) }
     var addExam by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
@@ -118,10 +105,8 @@ fun Root(state: AppState, toledo: ToledoState, source: CourseSource, actions: Ui
             onMessageShown()
         }
     }
-    // Toledo's deadlines join the agenda.
-    val combined = remember(state, toledo.calendar) { state.copy(calendar = (state.calendar + toledo.calendar).sortedBy { it.start }) }
-    val colors = remember(toledo.courses, toledo.archived, toledo.portal, state.calendar) {
-        CourseColors(toledo.courses.ifEmpty { toledo.archived }.ifEmpty { toledo.portal?.courses.orEmpty() }.sortedBy { it.id }.map { it.name }, state.calendar.filter { !it.allDay }.map { it.title })
+    val colors = remember(toledo.courses, toledo.archived, toledo.portal) {
+        CourseColors(toledo.courses.ifEmpty { toledo.archived }.ifEmpty { toledo.portal?.courses.orEmpty() }.sortedBy { it.id }.map { it.name })
     }
     CompositionLocalProvider(LocalCourseColors provides colors) {
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
@@ -142,18 +127,14 @@ fun Root(state: AppState, toledo: ToledoState, source: CourseSource, actions: Ui
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     when (page) {
-                        Page.TOLEDO -> ToledoPanes(combined, toledo, source, actions, back, courseId) { courseId = it }
-                        Page.AGENDA -> WeekScreen(combined, onPersonal = { openPersonal = it }, onRoom = actions.open, onAdd = { addOn = it }, onConnect = { page = Page.TOLEDO; courseId = null })
-                        Page.EXAMS -> Narrow { ExamsScreen(combined, actions, onPersonal = { openPersonal = it }, onAdd = { addExam = true }) }
-                        Page.LIBRARIES -> Narrow { LibrariesScreen(combined, actions) }
-                        Page.PRINT -> Narrow { PrintScreen(combined, actions) }
-                        Page.SETTINGS -> Narrow { SettingsScreen(combined, actions) }
+                        Page.TOLEDO -> ToledoPanes(state, toledo, source, actions, back, courseId) { courseId = it }
+                        Page.EXAMS -> Narrow { ExamsScreen(state, actions, onPersonal = { openPersonal = it }, onAdd = { addExam = true }) }
+                        Page.SETTINGS -> Narrow { SettingsScreen(state, actions) }
                     }
                 }
             }
         }
-        addOn?.let { PersonalItemSheet(null, it, actions, onDismiss = { addOn = null }) }
-        if (addExam) PersonalItemSheet(null, state.today, actions, onDismiss = { addExam = false }, asExam = true)
+        if (addExam) PersonalItemSheet(null, state.today, actions, onDismiss = { addExam = false })
         state.personal.find { it.id == openPersonal }?.let {
             PersonalItemSheet(it, it.start.toLocalDate(), actions, onDismiss = { openPersonal = null })
         }

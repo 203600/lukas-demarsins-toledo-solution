@@ -33,11 +33,6 @@ dependencies {
     implementation("net.java.dev.jna:jna-platform:5.18.1")
     implementation("com.vaadin.external.google:android-json:0.0.20131108.vaadin1")
     implementation("org.jsoup:jsoup:1.21.2")
-    implementation("net.sf.biweekly:biweekly:0.6.8") {
-        exclude(group = "com.fasterxml.jackson.core")
-        exclude(group = "org.freemarker")
-        exclude(group = "org.jsoup")
-    }
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

@@ -89,7 +89,7 @@ class SafetyTest {
     }
 
     @Test fun `only KU Leuven's pages open in the app`() {
-        for (url in listOf(Toledo.LOGIN, KuLoket.FEED, "https://www.kuleuven.be/kuloket")) assertTrue(url, opensInApp(url))
+        for (url in listOf(Toledo.LOGIN, KuLoket.EXAMS, "https://www.kuleuven.be/kuloket")) assertTrue(url, opensInApp(url))
         for (url in listOf("http://www.kuleuven.be", "https://kuleuven.be.example.org", "https://notkuleuven.be", "file:///C:/a", "javascript:alert(1)", "https://example.org/#kuleuven.be")) assertFalse(url, opensInApp(url))
         assertTrue(loginFinished(Toledo.LOGIN, "https://ultra.edu.kuleuven.cloud/ultra/course"))
         assertFalse(loginFinished(Toledo.LOGIN, "https://idp.kuleuven.be/idp/?back=https://ultra.edu.kuleuven.cloud/ultra"))

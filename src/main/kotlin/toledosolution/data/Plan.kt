@@ -2,7 +2,7 @@ package toledosolution.data
 
 import java.time.LocalDateTime
 
-enum class PlanKind { CLASS, DEADLINE, PERSONAL, EXAM }
+enum class PlanKind { DEADLINE, EXAM }
 
 /** Something that the student has to be at or finish, for the reminders. */
 data class PlanItem(
@@ -25,9 +25,9 @@ object Plan {
         val own = (0..days).flatMap { day -> personal.mapNotNull { it.on(now.toLocalDate().plusDays(day)) } }
         return (
             calendar.map {
-                PlanItem(if (it.source == CalendarSource.TIMETABLE) PlanKind.CLASS else PlanKind.DEADLINE, it.title, it.start, it.end, it.location, it.allDay)
+                PlanItem(PlanKind.DEADLINE, it.title, it.start, it.end, it.location, it.allDay)
             } + exams.map { PlanItem(PlanKind.EXAM, it.title, it.start, it.end, it.location, it.allDay) } +
-                own.map { PlanItem(if (it.exam) PlanKind.EXAM else PlanKind.PERSONAL, it.title, it.start, it.end, it.location, it.allDay) }
+                own.filter { it.exam }.map { PlanItem(PlanKind.EXAM, it.title, it.start, it.end, it.location, it.allDay) }
             ).filter { it.over > now && it.start < until }.distinct().sortedBy { it.start }
     }
 

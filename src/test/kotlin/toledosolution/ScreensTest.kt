@@ -23,13 +23,11 @@ import org.junit.Test
 import toledosolution.data.Announcement
 import toledosolution.data.Attachment
 import toledosolution.data.CalendarEntry
-import toledosolution.data.CalendarSource
 import toledosolution.data.ContentItem
 import toledosolution.data.ContentKind
 import toledosolution.data.Course
 import toledosolution.data.Exam
 import toledosolution.data.Grade
-import toledosolution.data.PersonalItem
 import toledosolution.data.Settings
 import toledosolution.ui.AppTheme
 import toledosolution.ui.BackSteps
@@ -49,18 +47,14 @@ class ScreensTest {
     private val now = LocalDateTime.of(2027, 2, 9, 9, 30)
     private val names = listOf("Dynamics", "Thermodynamics", "Statistics", "Electronics", "Programming", "Materials", "Economics")
     private val courses = names.mapIndexed { i, name -> Course("_${i}_1", name, "X$i", false, null) }
-    private fun lesson(name: String, day: Long, hour: Int, length: Long = 2) =
-        now.toLocalDate().plusDays(day).atTime(hour, 0).let { CalendarEntry(name, it, it.plusHours(length), "GT 03.13.05", CalendarSource.TIMETABLE) }
     private val state = AppState(
-        now = now, hasTimetable = true, settings = Settings(ownComputer = true),
-        calendar = listOf(lesson("Dynamics", -1, 8), lesson("Statistics", -1, 11), lesson("Electronics", 0, 10, 3), lesson("Programming", 1, 14, 3), lesson("Thermodynamics", 2, 8), lesson("Materials", 3, 13)),
-        personal = listOf(PersonalItem(1, "Study group", now.plusHours(8), now.plusHours(10), "Agora")),
+        now = now, settings = Settings(ownComputer = true),
         loketExams = listOf(Exam("Dynamics", now.plusDays(120), now.plusDays(120).plusHours(4), "A101", "Written"), Exam("Statistics", now.plusDays(126), null, allDay = true)),
     )
     private val toledo = ToledoState(
         userId = "_9_1", courses = courses, keptAt = Instant.now(),
         news = listOf(Announcement("n", "Dynamics", "Lab groups are online", "<p>See the <b>list</b>.</p>", Instant.parse("2027-02-08T10:00:00Z"))),
-        calendar = listOf(CalendarEntry("Report lab 1", now.plusDays(1).withHour(23), now.plusDays(1).withHour(23), "Electronics", CalendarSource.TOLEDO)),
+        calendar = listOf(CalendarEntry("Report lab 1", now.plusDays(1).withHour(23), now.plusDays(1).withHour(23), "Electronics")),
     )
     private val source = object : CourseSource {
         override suspend fun contents(courseId: String, folder: String?) = if (folder != null) emptyList() else listOf(
@@ -118,17 +112,11 @@ class ScreensTest {
         onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Dynamics"))
     }
 
-    @Test fun `shows the week`() = screen("week", Page.AGENDA) {
-        onNodeWithText("Study group").assertIsDisplayed()
-        onNodeWithText("Report lab 1").assertIsDisplayed()
-    }
-
     @Test fun `adds something to the agenda`() = screen("add", Page.EXAMS) { onNodeWithText("Add an exam").performClick() }
 
     @Test fun `shows the other screens`() {
         screen("exams", Page.EXAMS)
-        screen("print", Page.PRINT)
-        screen("dark", Page.AGENDA, state.copy(darkMode = true))
+        screen("dark", Page.EXAMS, state.copy(darkMode = true))
         screen("toledo", Page.TOLEDO)
     }
 
