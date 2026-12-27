@@ -6,6 +6,25 @@ Je vakken op Toledo en je examens in één Windows-app, voor studenten van KU Le
 
 **Dit is geen officiële app van KU Leuven.** KU Leuven heeft de app niet gemaakt, controleert hem niet en kan je er niet mee helpen.
 
+## Installeren
+
+### [⬇ Download de app voor Windows](https://github.com/203600/lukas-demarsins-toledo-solution/releases/latest/download/Toledo-solution.msi)
+
+Je hebt Windows 10 of 11 nodig. Je hoeft geen beheerder te zijn. De groene knop **Code** op deze pagina heb je niet nodig: die geeft enkel de broncode.
+
+1. **Download.** Klik op de link hierboven. Je browser zet **Toledo-solution.msi** (ongeveer 110 MB) in je map **Downloads**.
+   - *Houdt je browser het bestand tegen?* Dat gebeurt bij nieuwe programma's die nog maar weinig mensen gedownload hebben. Open de lijst met downloads met **Ctrl+J** om te zien waarom. Staat er dat het bestand ongebruikelijk of niet geverifieerd is, dan kun je daar kiezen om het te behouden. Staat er **virus** of **malware**, verwijder het bestand dan en [laat het ons weten](../../issues).
+2. **Open het bestand.** Dubbelklik in Downloads op **Toledo-solution.msi**.
+   - *Zegt Windows "Uw pc is beschermd door Windows"?* Klik op **Meer informatie** en dan op **Toch uitvoeren**. Windows toont dit omdat de app geen betaald certificaat heeft dat zegt wie hem gemaakt heeft. Doe dit enkel met het bestand van deze pagina.
+3. **Doorloop de installatie.** Ze is in het Engels. Laat de map zoals ze is en klik op **Next**, dan op **Install** en dan op **Finish**.
+4. **Start de app.** Dubbelklik op je bureaublad op **Lukas Demarsin's Toledo solution**. De app staat ook in het menu Start.
+5. **Zeg wie de computer gebruikt.** Kies **Alleen ik gebruik hem** of **Anderen gebruiken hem ook**. Op een gedeelde computer wordt alles gewist als je de app sluit.
+6. **Log in.** Klik op **Inloggen met KU Leuven**. Kijk na of er bovenaan `https://idp.kuleuven.be` staat voor je je wachtwoord typt.
+
+**Nieuwe versie:** sluit de app en download en installeer de nieuwste versie op dezelfde manier. Je bewaarde bestanden blijven staan.
+
+**Verwijderen:** klik in de app op **Instellingen > Wis al mijn gegevens**. Verwijder hem daarna in Windows bij **Instellingen > Apps**.
+
 ![Een vak naast de lijst met vakken](docs/course.png)
 
 De vakken op deze foto zijn verzonnen.
@@ -22,17 +41,6 @@ Dit is een tijdelijke oplossing, voor zolang Toledo problemen heeft.
 - **Examens**: je rooster uit KU Loket, met hoelang je nog hebt
 - **KU Loket** met dezelfde login
 - **Herinneringen** als meldingen van Windows, als je ze aanzet
-
-## Installeren
-
-Je hebt Windows 10 of 11 nodig, 64-bit.
-
-1. Download **Toledo-solution.msi** bij de [nieuwste versie](../../releases/latest).
-2. Open het bestand. Windows kan zeggen: **"Uw pc is beschermd door Windows"**. Dat komt omdat de app geen betaald certificaat heeft dat Windows vertelt wie hem gemaakt heeft. Windows zegt dit bij elk programma zonder certificaat, dus ga enkel verder als je het bestand van deze pagina hebt: klik op **Meer informatie** en dan op **Toch uitvoeren**.
-3. Open de app via het menu Start en zeg of je de computer deelt.
-4. Klik op **Inloggen met KU Leuven**. De loginpagina is die van KU Leuven zelf. Kijk na of er bovenaan `https://idp.kuleuven.be` staat voor je je wachtwoord typt.
-
-Je hoeft geen beheerder te zijn. Voor een nieuwe versie installeer je het nieuwe bestand over het oude. Wil je de app weg? Klik eerst op **Instellingen > Wis al mijn gegevens** en verwijder hem dan in Windows bij Instellingen > Apps.
 
 ## Is het veilig?
 

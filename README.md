@@ -6,6 +6,31 @@ Your Toledo courses and your exams in one Windows app, for students of KU Leuven
 
 **This is not an official app of KU Leuven.** KU Leuven didn't make it, doesn't check it and can't help you with it.
 
+## Install
+
+### [⬇ Download the app for Windows](https://github.com/203600/lukas-demarsins-toledo-solution/releases/latest/download/Toledo-solution.msi)
+
+You need Windows 10 or 11. You don't need to be an administrator, and you don't need the green **Code** button on this page: that only gives you the source code.
+
+1. **Download.** Click the link above. Your browser saves **Toledo-solution.msi** (about 110 MB) in your **Downloads** folder.
+   - *Does the browser hold it back?* It does that with new programs that few people have downloaded. Open the list of downloads with **Ctrl+J** to see why. If it says the file is uncommon or not verified, you can choose to keep it there. If it says **virus** or **malware**, delete the file and [tell us](../../issues).
+2. **Open the file.** Double-click **Toledo-solution.msi** in Downloads.
+   - *Does Windows say "Windows protected your PC"?* Click **More info**, then **Run anyway**. Windows shows this because the app has no paid certificate that says who made it. Only do this with the file from this page.
+3. **Click through the installer.** Leave the folder as it is and click **Next**, then **Install**, then **Finish**.
+4. **Start the app.** Double-click **Lukas Demarsin's Toledo solution** on your desktop. It's in the Start menu too.
+5. **Say who uses the computer.** Choose **Only I use it** or **Others use it too**. On a shared computer, everything is erased when you close the app.
+6. **Log in.** Click **Log in with KU Leuven**. Check that it says `https://idp.kuleuven.be` at the top before you type your password.
+
+**Update:** close the app, then download and install the newest version the same way. Your saved files stay.
+
+**Remove:** click **Settings > Erase all my data** in the app. Then remove it in Windows under **Settings > Apps**.
+
+<details><summary>Check that your download is the right file (optional)</summary>
+
+Run `Get-FileHash Toledo-solution.msi` in PowerShell in your Downloads folder, and compare the result with `Toledo-solution.msi.sha256` at the [latest release](../../releases/latest).
+
+</details>
+
 ![A course next to the list of courses](docs/course.png)
 
 The courses in this picture are made up.
@@ -22,19 +47,6 @@ This is a temporary solution, for as long as Toledo has problems.
 - **Exams**: your schedule from KU Loket, with a countdown
 - **KU Loket** with the same login
 - **Reminders** as Windows notifications, if you turn them on
-
-## Install
-
-You need Windows 10 or 11, 64-bit.
-
-1. Download **Toledo-solution.msi** from the [latest release](../../releases/latest).
-2. Open it. Windows may say **"Windows protected your PC"**. That is because the installer has no paid certificate that tells Windows who made it. It would say this about any such program, so only go on if you got the file from this page: click **More info**, then **Run anyway**.
-3. Open the app from the Start menu and say whether you share the computer.
-4. Click **Log in with KU Leuven**. The login page is KU Leuven's own. Check that it says `https://idp.kuleuven.be` at the top before you type your password.
-
-You don't need to be an administrator. To update, install the newer file over the old one. To remove the app, first click **Settings > Erase all my data**, then remove it in Windows under Settings > Apps.
-
-To check that your download is the same file as on this page, run `Get-FileHash Toledo-solution.msi` in PowerShell and compare it with `Toledo-solution.msi.sha256`.
 
 ## Is it safe?
 
@@ -62,7 +74,7 @@ Found a safety problem? See [SECURITY.md](SECURITY.md).
 
 ## Change it yourself
 
-With Java 21: `./gradlew run` starts the app on Windows, `./gradlew test` tests it, and `./gradlew packageMsi` makes the installer. The tests use a pretend KU Leuven on your own computer, so they never touch the real sites. The name and version of the app are in `gradle.properties`. For a release, raise `appVersion` there and push a tag with the same version, such as `v0.1.0`. GitHub then builds, tests and publishes the installer.
+With Java 21: `./gradlew run` starts the app on Windows, `./gradlew test` tests it, and `./gradlew packageMsi` makes the installer. The tests use a pretend KU Leuven on your own computer, so they never touch the real sites. The name and version of the app are in `gradle.properties`. For a release, raise `appVersion` there and push a tag with the same version, such as `v0.2.2`. GitHub then builds, tests and publishes the installer.
 
 - `data/` reads Toledo and KU Loket, and stores things on the computer
 - `web/` shows KU Leuven's pages with WebView2, and holds the login
