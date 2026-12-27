@@ -136,7 +136,7 @@ private fun busyWait(times: Int) = listOf(30, 60, 120, 300, 600).let { it[minOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps: BackSteps, keptAt: java.time.Instant? = null, saving: Saving? = null, onBack: () -> Unit) {
+fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps: BackSteps, keptAt: java.time.Instant? = null, saving: Saving? = null, queued: Boolean = false, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Ids and names of the open folders, outermost first.
     var path by rememberSaveable { mutableStateOf(emptyList<List<String>>()) }
@@ -174,10 +174,10 @@ fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps
             t("From Toledo's temporary archive. The files can be up to 4 weeks old.", "Uit het tijdelijke archief van Toledo. De bestanden kunnen tot 4 weken oud zijn.", "Des archives temporaires de Toledo. Les fichiers peuvent dater de 4 semaines."),
             Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )
-        if (archive && path.isEmpty()) TextButton({ actions.saveCourse(course) }, Modifier.padding(horizontal = 8.dp), enabled = saving == null) {
+        if (archive && path.isEmpty()) TextButton({ actions.saveCourse(course) }, Modifier.padding(horizontal = 8.dp), enabled = !queued && saving?.course != course.id) {
             Text(
                 if (saving?.course == course.id) savingText(saving)
-                else if (saving != null) t("Another course is being saved first", "Er wordt eerst een ander vak bewaard", "Un autre cours est d'abord enregistré")
+                else if (queued) t("In the queue. Another course is being saved first.", "In de wachtrij. Er wordt eerst een ander vak bewaard.", "En attente. Un autre cours est d'abord enregistré.")
                 else t("Save all files of this course", "Alle bestanden van dit vak bewaren", "Enregistrer tous les fichiers de ce cours"),
             )
         }

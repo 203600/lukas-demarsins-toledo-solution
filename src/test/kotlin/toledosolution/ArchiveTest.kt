@@ -222,14 +222,14 @@ class ArchiveTest {
     }
 
     /** Saves the example course from a site that gives [answer] for its files. */
-    private fun saveCourse(own: Kept, page: () -> MockResponse = { coursePage() }, answer: (String) -> MockResponse): Pair<List<Saving>, Throwable?> {
+    private fun saveCourse(own: Kept, page: () -> MockResponse = { coursePage() }, othersWait: Boolean = false, answer: (String) -> MockResponse): Pair<List<Saving>, Throwable?> {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = if ("/files/" in request.path!!) answer(request.path!!) else page()
         }
         val steps = mutableListOf<Saving>()
         val course = Archive.courses(Jsoup.parse(resource("archive-courses"))).first()
         val saver = ToledoSaver(
-            Toledo({ "session=1" }, base, base, own), Archive({ "session=1" }, own, base), own, folder.newFolder(), videos = true, pause = 0, waits = List(4) { 1L },
+            Toledo({ "session=1" }, base, base, own), Archive({ "session=1" }, own, base), own, folder.newFolder(), videos = true, pause = 0, waits = List(4) { 1L }, othersWait = { othersWait },
         ) { steps += it }
         return steps to runBlocking { runCatching { saver.save(course, null) } }.exceptionOrNull()
     }
@@ -258,6 +258,10 @@ class ArchiveTest {
         assertTrue(stopped is ToledoRefused)
         assertEquals(0, down.last().done)
         assertEquals(1 + 5, server.requestCount - before)
+        // Another course can go first after the second failure.
+        val between = server.requestCount
+        saveCourse(roomy(), othersWait = true) { MockResponse().setResponseCode(503) }
+        assertEquals(1 + 2, server.requestCount - between)
     }
 
     @Test fun `asks a busy archive for an old course page only once`() {

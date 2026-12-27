@@ -101,6 +101,18 @@ class ScreensTest {
         onNodeWithText("The files").assertIsDisplayed()
     }
 
+    @Test fun `another course can go in the queue while one is being saved`() {
+        val archived = courses.map { it.copy(id = "archive ${it.id}") }
+        var asked: Course? = null
+        val busy = ToledoState(failed = true, signedIn = false, archive = archived, saving = Saving(archived[0].id, total = 9), toSave = listOf(archived[1]))
+        screen("queue", Page.TOLEDO, toledo = busy, course = archived[2].id, actions = UiActions(saveCourse = { asked = it })) {
+            onNodeWithText("Save all files of this course").performClick()
+        }
+        assertEquals(archived[2], asked)
+        screen("queued", Page.TOLEDO, toledo = busy, course = archived[1].id) { onNodeWithText("In the queue", substring = true).assertIsDisplayed() }
+        screen("saving", Page.TOLEDO, toledo = busy, course = archived[0].id) { onNodeWithText("Saving file 1 of 9").assertIsDisplayed() }
+    }
+
     @Test fun `shows how far saving is`() {
         Lang.use("nl")
         assertEquals("Bestand 3 van 48 bewaren: Part 0.pdf (12 MB)", savingText(Saving("c", done = 2, total = 48, name = "Part 0.pdf", bytes = 12_400_000)))

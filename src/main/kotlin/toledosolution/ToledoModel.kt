@@ -53,6 +53,8 @@ data class ToledoState(
     val archive: List<Course>? = null,
     /** The course whose files the app is saving because the student asked. */
     val saving: Saving? = null,
+    /** The courses that come after it. */
+    val toSave: List<Course> = emptyList(),
 ) {
     /** There are courses to show, maybe from an earlier time. */
     val known get() = userId != null
@@ -246,29 +248,44 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
 
     private var saving: Job? = null
 
-    /** Saves all files of one course. Gives a message for the student when it stops. */
+    /** Saves all files of [course], after the courses that the student asked for before. Gives a message for each one when it stops. */
     fun save(course: Course, onDone: (String) -> Unit) {
+        val now = state.value
+        if (now.saving?.course == course.id || course in now.toSave) return
+        mutable.update { it.copy(toSave = it.toSave + course) }
         if (saving?.isActive == true) return
         saving = scope.launch {
-            var last = Saving(course.id)
-            mutable.update { it.copy(saving = last) }
-            val saver = ToledoSaver(api, archive, kept, File(folder, "saving"), store.settings.toledoSaveVideos) { now ->
-                last = now
-                mutable.update { it.copy(saving = now) }
-            }
-            val message = try {
-                withContext(Dispatchers.IO) { saver.save(course, state.value.userId) }
-                savedText(last)
-            } catch (_: NotSignedIn) {
-                t("Log in to the archive again, then try once more", "Log opnieuw in bij het archief en probeer nog eens", "Reconnecte-toi aux archives, puis réessaie")
-            } catch (_: NoRoom) {
-                t("There's no more space for Toledo files. You can change that in the settings.", "Er is geen plaats meer voor Toledo-bestanden. Dat kun je aanpassen in de instellingen.", "Il n'y a plus de place pour les fichiers Toledo. Tu peux changer cela dans les réglages.")
-            } catch (_: IOException) {
-                t("The archive stopped answering. Try again later to get the rest.", "Het archief antwoordt niet meer. Probeer later opnieuw voor de rest.", "Les archives ne répondent plus. Réessaie plus tard pour le reste.") + " " + savedText(last)
+            val tries = mutableMapOf<String, Int>()
+            try {
+                while (true) {
+                    val next = state.value.toSave.firstOrNull() ?: break
+                    mutable.update { it.copy(toSave = it.toSave - next, saving = Saving(next.id)) }
+                    val message = saveNow(next, again = tries.merge(next.id, 1, Int::plus)!! < MAX_TURNS)
+                    if (message == null) mutable.update { it.copy(toSave = it.toSave + next) } else onDone("${next.name}: $message")
+                }
             } finally {
-                mutable.update { it.copy(saving = null) }
+                mutable.update { it.copy(saving = null, toSave = emptyList()) }
             }
-            onDone(message)
+        }
+    }
+
+    /** The message for the student, or null when [course] has to try [again] after the others. */
+    private suspend fun saveNow(course: Course, again: Boolean): String? {
+        var last = Saving(course.id)
+        val saver = ToledoSaver(api, archive, kept, File(folder, "saving"), store.settings.toledoSaveVideos, othersWait = { state.value.toSave.isNotEmpty() }) { now ->
+            last = now
+            mutable.update { it.copy(saving = now) }
+        }
+        return try {
+            withContext(Dispatchers.IO) { saver.save(course, state.value.userId) }
+            savedText(last)
+        } catch (_: NotSignedIn) {
+            t("Log in to the archive again, then try once more", "Log opnieuw in bij het archief en probeer nog eens", "Reconnecte-toi aux archives, puis réessaie")
+        } catch (_: NoRoom) {
+            t("There's no more space for Toledo files. You can change that in the settings.", "Er is geen plaats meer voor Toledo-bestanden. Dat kun je aanpassen in de instellingen.", "Il n'y a plus de place pour les fichiers Toledo. Tu peux changer cela dans les réglages.")
+        } catch (_: IOException) {
+            if (again && state.value.toSave.isNotEmpty()) null
+            else t("The archive stopped answering. Try again later to get the rest.", "Het archief antwoordt niet meer. Probeer later opnieuw voor de rest.", "Les archives ne répondent plus. Réessaie plus tard pour le reste.") + " " + savedText(last)
         }
     }
 
@@ -296,6 +313,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
 
     private companion object {
         const val NEWS_COURSES = 8
+        const val MAX_TURNS = 3
         const val NEWS_EACH = 5
     }
 }

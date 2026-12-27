@@ -150,7 +150,7 @@ private fun Narrow(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize()
 private fun ToledoPanes(state: AppState, toledo: ToledoState, source: CourseSource, actions: UiActions, back: BackSteps, open: String?, onOpen: (String?) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val course = (toledo.courses + toledo.archive.orEmpty()).find { it.id == open }
     val details = @Composable { it: Course ->
-        key(it.id) { CourseScreen(it, source, actions, back, toledo.keptAt.takeIf { toledo.offline }, toledo.saving) { onOpen(null) } }
+        key(it.id) { CourseScreen(it, source, actions, back, toledo.keptAt.takeIf { toledo.offline }, toledo.saving, toledo.toSave.any { waiting -> waiting.id == it.id }) { onOpen(null) } }
     }
     if (maxWidth >= 860.dp && (toledo.known || toledo.archived.isNotEmpty())) Row(Modifier.fillMaxSize()) {
         Box(Modifier.width(430.dp)) { ToledoScreen(state, toledo, actions, onOpen) }

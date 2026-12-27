@@ -45,7 +45,10 @@ data class Saving(
  */
 class ToledoSaver(
     private val toledo: Toledo, private val archive: Archive, private val kept: Kept, private val folder: File,
-    private val videos: Boolean = false, private val pause: Long = PAUSE, private val waits: List<Long> = WAITS, private val onProgress: (Saving) -> Unit = {},
+    private val videos: Boolean = false, private val pause: Long = PAUSE, private val waits: List<Long> = WAITS,
+    /** Whether another course can go first when this one keeps failing. */
+    private val othersWait: () -> Boolean = { false },
+    private val onProgress: (Saving) -> Unit = {},
 ) {
     private class Wanted(val url: String, val name: String?, val item: ContentItem)
 
@@ -100,6 +103,7 @@ class ToledoSaver(
     /** Leaves the archive alone for a while, longer each time. Throws [e] when waiting doesn't help, or when it took too long. */
     private suspend fun rest(e: IOException) {
         if (e is NotSignedIn || e is NoRoom || e is ToledoRefused && !e.down && !e.busy) throw e
+        if (failuresInARow > 0 && othersWait()) throw e
         val wait = waits.getOrNull(failuresInARow++) ?: throw e
         // Not all students at the same moment.
         val time = wait + (wait * Random.nextDouble(0.5)).toLong()
