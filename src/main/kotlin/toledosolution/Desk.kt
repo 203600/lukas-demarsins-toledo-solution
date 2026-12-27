@@ -1,0 +1,142 @@
+package toledosolution
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import toledosolution.data.Archive
+import toledosolution.data.Course
+import toledosolution.data.IsVideo
+import toledosolution.data.Kept
+import toledosolution.data.KuLoket
+import toledosolution.data.NotSignedIn
+import toledosolution.data.Opener
+import toledosolution.data.Toledo
+import toledosolution.ui.CourseSource
+import toledosolution.ui.UiActions
+import toledosolution.ui.isToledoFile
+import toledosolution.web.PageResults
+import toledosolution.web.WebEngine
+import toledosolution.web.importExams
+import toledosolution.web.importPortal
+import toledosolution.web.importTimetable
+import toledosolution.web.opensInApp
+import toledosolution.web.play
+import toledosolution.web.show
+
+/** Does what the screens ask for: opening pages, files and videos, and handing on what the pages answer. */
+class Desk(
+    private val model: AppModel, private val toledo: ToledoModel, private val web: WebEngine,
+    private val opener: Opener, private val scope: CoroutineScope, private val wipe: Wipe,
+) {
+    var quit: () -> Unit = {}
+
+    /** The pages answer on their own thread. */
+    private fun <T> later(block: (T) -> Unit): (T) -> Unit = { value -> scope.launch { block(value) } }
+
+    private val results = PageResults(
+        timetable = later(model::timetableFound), exams = later(model::examsFound), printCredit = later(model::printCreditFound), portalLogin = later(toledo::portalLoginDone),
+        closed = later { url ->
+            if ("kuleuven" in url) toledo.refresh()
+            if (url == KuLoket.AGENDA_SYNC) model.importTimetable()
+        },
+    )
+
+    fun signedIn() {
+        model.importTimetable()
+        model.importExams()
+    }
+
+    fun importTimetable() = web.importTimetable(results)
+    fun importExams() = web.importExams(results)
+    fun importPortal() = web.importPortal(results)
+
+    private fun open(url: String) {
+        // A login must not stay behind on a computer of others.
+        if (opensInApp(url) && model.state.value.settings.ownComputer == null) model.show(t("First say under Toledo whose computer this is", "Zeg eerst bij Toledo van wie deze computer is", "Indique d'abord sous Toledo à qui est cet ordinateur"))
+        else if (opensInApp(url)) web.show(url, if (url == KuLoket.EXAMS) results.telling() else results)
+        else if (!opener.address(url)) model.show(t("Couldn't open that", "Kon dat niet openen", "Impossible d'ouvrir ça"))
+    }
+
+    /** The student asked for the exams, so the app says what it found. */
+    private fun PageResults.telling() = PageResults(timetable, {
+        exams(it)
+        val count = it.orEmpty().size
+        scope.launch {
+            model.show(if (count == 0) t("KU Loket has no exams for you yet", "KU Loket heeft nog geen examens voor jou", "KU Loket n'a pas encore d'examens pour toi") else t("Exams found: $count", "Examens gevonden: $count", "Examens trouvés : $count"))
+        }
+    }, printCredit, portalLogin, closed)
+
+    /** Opens a file from Toledo. A video plays without downloading it, unless the student wants the [whole] file. */
+    private fun download(url: String, name: String?, whole: Boolean = false) {
+        val label = name ?: t("file", "bestand", "fichier")
+        model.show(t("Opening $label…", "$label openen…", "Ouverture de $label…"))
+        scope.launch {
+            try {
+                if (!whole && name != null && Kept.isVideo(name) && toledo.keptFile(url) == null) throw IsVideo(name)
+                if (!opener.file(toledo.download(url, name, whole || toledo.keptFile(url) != null))) model.show(t("No program on this computer can open $label", "Geen programma op deze computer kan $label openen", "Aucun programme sur cet ordinateur ne peut ouvrir $label"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IsVideo) {
+                play(url, e.name)
+            } catch (_: NotSignedIn) {
+                logIn(url)
+            } catch (_: Exception) {
+                model.show(t("Couldn't download $label", "Kon $label niet downloaden", "Impossible de télécharger $label"))
+            }
+        }
+    }
+
+    private suspend fun play(url: String, name: String) {
+        try {
+            web.play(name, toledo.api.stream(url)) { scope.launch { download(url, name, whole = true) } }
+        } catch (_: NotSignedIn) {
+            logIn(url)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            model.show(t("Couldn't play $name", "Kon $name niet afspelen", "Impossible de lire $name"))
+        }
+    }
+
+    private fun logIn(file: String) {
+        model.show(t("Log in and open the file again", "Log in en open het bestand opnieuw", "Connecte-toi et rouvre le fichier"))
+        open(if (Archive.isFile(file)) Archive.LOGIN else Toledo.LOGIN)
+    }
+
+    val actions = UiActions(
+        open = ::open,
+        openLink = { url ->
+            if (isToledoFile(url)) download(url, null)
+            else if (listOf("https://", "http://", "mailto:").any { url.startsWith(it, ignoreCase = true) }) open(url)
+        },
+        openFile = { course, content, file -> download(if (Archive.has(course)) file.id else toledo.api.attachmentUrl(course, content, file.id), file.name) },
+        toggleDarkMode = model::toggleDarkMode,
+        changeSettings = model::changeSettings,
+        setOwnComputer = { own ->
+            wipe.wanted = !own
+            model.changeSettings(model.state.value.settings.copy(ownComputer = own))
+        },
+        eraseEverything = {
+            wipe.wanted = true
+            quit()
+        },
+        savePersonal = model::savePersonal,
+        deletePersonal = model::deletePersonal,
+        connect = model::connect,
+        disconnect = model::disconnect,
+        refreshToledo = toledo::refresh,
+        logOutToledo = toledo::logOut,
+        saveCourse = { course -> toledo.save(course) { model.show(it) } },
+        usedSpace = toledo::usedSpace,
+    )
+
+    val source = object : CourseSource {
+        override suspend fun contents(courseId: String, folder: String?) =
+            if (Archive.has(courseId)) toledo.archive.contents(courseId, folder) else toledo.read { contents(courseId, folder) }
+        override suspend fun attachments(courseId: String, contentId: String) =
+            if (Archive.has(courseId)) toledo.archive.attachments(courseId, contentId) else toledo.read { attachments(courseId, contentId) }
+        override suspend fun announcements(course: Course) = toledo.read { announcements(course) }
+        override suspend fun grades(courseId: String) =
+            (toledo.state.value.userId ?: throw NotSignedIn()).let { toledo.read { grades(courseId, it) } }
+    }
+}

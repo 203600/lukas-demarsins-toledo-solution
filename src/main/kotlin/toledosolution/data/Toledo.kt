@@ -1,0 +1,383 @@
+package toledosolution.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.time.Instant
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+
+data class Course(val id: String, val name: String, val code: String, val community: Boolean, val lastOpened: Instant?)
+
+data class Announcement(val id: String, val course: String, val title: String, val html: String, val posted: Instant?)
+
+enum class UpdateKind { ANNOUNCEMENT, CONTENT, DEADLINE, GRADE, TEST, MESSAGE, OTHER }
+
+/** Something new in a course. [courseCode] is the same as [Course.code]. */
+data class ToledoUpdate(
+    val id: String, val title: String, val course: String, val courseCode: String?, val kind: UpdateKind, val posted: Instant?, val read: Boolean = false,
+)
+
+/** What KU Leuven's own start page for Toledo knows. [unreadMail] is null when it doesn't say. */
+data class Portal(val courses: List<Course>, val updates: List<ToledoUpdate>, val unreadMail: Int? = null)
+
+enum class ContentKind { FOLDER, DOCUMENT, FILE, LINK, TASK, OTHER }
+
+data class ContentItem(val id: String, val title: String, val html: String, val kind: ContentKind, val url: String?, val modified: Instant? = null)
+
+data class Attachment(val id: String, val name: String, val mimeType: String?)
+
+/** [score] is what the teacher shows, such as "14 / 20", or null when there is no grade yet. */
+data class Grade(val id: String, val title: String, val score: String?, val due: Instant?)
+
+/** The file is a video, which plays without downloading it first. */
+class IsVideo(val name: String) : IOException()
+
+/** The file is larger than there is room for. */
+class TooLarge : IOException()
+
+/** Where a video plays from, with the login cookies for that address. */
+data class VideoStream(val url: String, val cookie: String?)
+
+/** The website has too much to do now. */
+class SiteBusy : IOException("The website is busy")
+
+class NotSignedIn : IOException("Not signed in to Toledo")
+
+class ToledoRefused(val code: Int) : IOException("Toledo answered $code") {
+    /** The problem is at Toledo itself, such as during maintenance. */
+    val down get() = code >= 500
+
+    /** Toledo asks to slow down. */
+    val busy get() = code == 429
+}
+
+/**
+ * Reads the student's own Toledo data through Blackboard's documented REST API, with the login
+ * that the student did on KU Leuven's page. [cookies] gives the login cookies for an address.
+ * With [kept], every answer is also kept on the computer. When [offline], only what was kept is read.
+ */
+class Toledo(
+    private val cookies: (String) -> String?, private val base: String = SITE, private val portalBase: String = PORTAL,
+    private val kept: Kept? = null, private val offline: Boolean = false,
+) {
+    private val api = "$base/learn/api/public"
+
+    suspend fun userId(): String = get("$api/v1/users/me").getString("id")
+
+    /** When Toledo last answered. */
+    val keptAt get() = kept?.date("$api/v1/users/me")
+
+    suspend fun courses(userId: String): List<Course> =
+        pages("$api/v1/users/$userId/courses?expand=course&limit=100").mapNotNull { membership ->
+            val course = membership.optJSONObject("course") ?: return@mapNotNull null
+            if (!membership.isAvailable() || !course.isAvailable()) return@mapNotNull null
+            Course(
+                id = course.getString("id"),
+                name = course.text("name") ?: return@mapNotNull null,
+                code = course.text("courseId").orEmpty(),
+                community = course.optBoolean("organization"),
+                lastOpened = membership.time("lastAccessed"),
+            )
+        }.sortedByDescending { it.lastOpened ?: Instant.EPOCH }
+
+    suspend fun announcements(course: Course, limit: Int = 50): List<Announcement> =
+        get("$api/v1/courses/${course.id}/announcements?limit=$limit").results().map {
+            Announcement(
+                id = it.getString("id"),
+                course = course.name,
+                title = it.text("title") ?: "Announcement",
+                html = it.html("body"),
+                posted = it.time("created") ?: it.time("modified"),
+            )
+        }.sortedByDescending { it.posted ?: Instant.EPOCH }
+
+    /** The top level of a course, or the inside of [folder]. */
+    suspend fun contents(courseId: String, folder: String? = null): List<ContentItem> {
+        val path = if (folder == null) "contents" else "contents/$folder/children"
+        return pages("$api/v1/courses/$courseId/$path?limit=100").filter { it.isAvailable() }.map {
+            val handler = it.optJSONObject("contentHandler")
+            ContentItem(
+                id = it.getString("id"),
+                title = it.text("title") ?: "Untitled",
+                html = it.html("body").ifBlank { it.html("description") },
+                kind = kind(handler?.text("id").orEmpty(), it.optBoolean("hasChildren")),
+                url = handler?.text("url"),
+                modified = it.time("modified"),
+            )
+        }
+    }
+
+    private fun kind(handler: String, hasChildren: Boolean) = when {
+        // Ultra stores a page as a folder with one hidden "ultraDocumentBody" child.
+        "folder" in handler || "lesson" in handler || hasChildren -> ContentKind.FOLDER
+        "externallink" in handler -> ContentKind.LINK
+        "document" in handler || "blankpage" in handler -> ContentKind.DOCUMENT
+        "x-bb-file" in handler -> ContentKind.FILE
+        "asmt" in handler || "assignment" in handler || "test" in handler -> ContentKind.TASK
+        else -> ContentKind.OTHER
+    }
+
+    suspend fun attachments(courseId: String, contentId: String): List<Attachment> = try {
+        get("$api/v1/courses/$courseId/contents/$contentId/attachments").results().map {
+            Attachment(it.getString("id"), it.text("fileName") ?: "File", it.text("mimeType"))
+        }
+    } catch (e: ToledoRefused) {
+        // Blackboard refuses this for content that can't have attachments, such as the text of an Ultra page.
+        if (e.code in setOf(400, 403, 404)) emptyList() else throw e
+    }
+
+    fun attachmentUrl(courseId: String, contentId: String, attachmentId: String) =
+        "$api/v1/courses/$courseId/contents/$contentId/attachments/$attachmentId/download"
+
+    suspend fun grades(courseId: String, userId: String): List<Grade> {
+        val scores = pages("$api/v2/courses/$courseId/gradebook/users/$userId?limit=100").associateBy { it.text("columnId") }
+        return pages("$api/v2/courses/$courseId/gradebook/columns?limit=100").map { column ->
+            val id = column.getString("id")
+            val possible = column.optJSONObject("score")?.number("possible")
+            Grade(
+                id = id,
+                title = column.text("displayName") ?: column.text("name") ?: "Grade",
+                score = scores[id]?.let { shownScore(it, possible) },
+                due = column.optJSONObject("grading")?.time("due"),
+            )
+        }
+    }
+
+    private fun shownScore(grade: JSONObject, possible: Double?): String? {
+        val shown = grade.optJSONObject("displayGrade")
+        val text = shown?.text("text") ?: grade.text("text")
+        val score = shown?.number("score") ?: grade.number("score")
+        return when {
+            score != null && possible != null && possible > 0 -> "${score.short()} / ${possible.short()}"
+            !text.isNullOrBlank() -> text
+            else -> score?.short()
+        }
+    }
+
+    /** Deadlines and other calendar items. Blackboard allows at most 16 weeks per request. */
+    suspend fun calendar(from: Instant, zone: ZoneId = ZoneId.systemDefault()): List<CalendarEntry> {
+        val since = from.truncatedTo(ChronoUnit.SECONDS)
+        val until = since.plus(16 * 7L, ChronoUnit.DAYS)
+        return pages("$api/v1/calendars/items?since=$since&until=$until&limit=200").mapNotNull {
+            val end = it.time("end") ?: return@mapNotNull null
+            val start = it.time("start") ?: end
+            val deadline = it.text("type") == "GradebookColumn"
+            CalendarEntry(
+                title = it.text("title") ?: "Untitled",
+                start = (if (deadline) end else start).atZone(zone).toLocalDateTime(),
+                end = end.atZone(zone).toLocalDateTime(),
+                location = it.text("location") ?: it.text("calendarName"),
+                source = CalendarSource.TOLEDO,
+            )
+        }.sortedBy { it.start }
+    }
+
+    private fun guessName(address: URL, connection: HttpURLConnection) = FileNames.guess(
+        address.toString(), connection.getHeaderField("Content-Disposition"), connection.contentType?.substringBefore(';'),
+    )
+
+    /** Saves the file at [url] in [folder]. Without [videos], it stops with [IsVideo] before downloading one, and with [TooLarge] after [max] bytes. */
+    suspend fun download(url: String, folder: File, name: String? = null, videos: Boolean = true, max: Long = Long.MAX_VALUE): File = withContext(Dispatchers.IO) {
+        if (offline) return@withContext kept?.file(url) ?: throw IOException("Not kept on this computer")
+        val file = try {
+            follow(url) { address, connection ->
+                val target = File(folder, safeName(name ?: guessName(address, connection)))
+                if (!videos && (Kept.isVideo(target.name) || connection.contentType.orEmpty().startsWith("video/"))) throw IsVideo(target.name)
+                folder.mkdirs()
+                if (connection.contentLengthLong > max) throw TooLarge()
+                connection.inputStream.use { input -> target.outputStream().use { input.copyUpTo(max, it) } }
+                target
+            }
+        } catch (e: IsVideo) {
+            throw e
+        } catch (e: TooLarge) {
+            throw e
+        } catch (e: IOException) {
+            return@withContext kept?.file(url) ?: throw e
+        }
+        // The student can have logged out in the meantime.
+        ensureActive()
+        kept?.keep(url, file) ?: file
+    }
+
+    private fun InputStream.copyUpTo(max: Long, output: OutputStream) {
+        val buffer = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) return
+            total += count
+            if (total > max) throw TooLarge()
+            output.write(buffer, 0, count)
+        }
+    }
+
+    /** Finds the address that a video plays from. */
+    suspend fun stream(url: String): VideoStream = withContext(Dispatchers.IO) {
+        follow(url) { address, _ -> VideoStream(address.toString(), cookies(address.toString())) }
+    }
+
+    /** Opens [url]. Follows redirects itself, so cookies only go to their own site. */
+    private fun <T> follow(url: String, read: (URL, HttpURLConnection) -> T): T {
+        var address = URL(url)
+        repeat(MAX_REDIRECTS) {
+            val connection = connect(address)
+            try {
+                when (connection.responseCode) {
+                    200 -> return read(address, connection)
+                    in 301..308 -> {
+                        val next = URL(address, connection.getHeaderField("Location") ?: throw IOException("No address"))
+                        // The login cookies must not leave the encrypted connection.
+                        if (next.protocol != "https" && next.protocol != address.protocol) throw IOException("Insecure redirect")
+                        // Otherwise the login page would be saved as the file.
+                        if (next.host == "idp.kuleuven.be" || "/oidc/" in next.path) throw NotSignedIn()
+                        address = next
+                    }
+                    401 -> throw NotSignedIn()
+                    else -> throw ToledoRefused(connection.responseCode)
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+        throw IOException("Too many redirects")
+    }
+
+    /** The start page has no texts of updates, only their titles. Its course numbers differ from Blackboard's. */
+    suspend fun portal(): Portal {
+        val enrolled = portalList("enrollments").filter { it.optBoolean("available", true) }
+        // Courses of earlier years stay in the list. Year 0 is for what isn't tied to a year.
+        val year = enrolled.maxOfOrNull { it.optInt("academicYear") } ?: 0
+        val courses = enrolled.filter { it.optInt("academicYear") in setOf(0, year) }.sortedByDescending { it.optBoolean("favorite") }.mapNotNull {
+            val name = it.text("title") ?: return@mapNotNull null
+            Course(it.text("learningUnitId") ?: name, name, it.text("learningUnitId").orEmpty(), community = it.text("type") == "community", lastOpened = null)
+        }.distinctBy { it.id }
+        val updates = portalList("events").filter { !it.optBoolean("dismissed") }.mapNotNull {
+            val title = it.text("title") ?: return@mapNotNull null
+            ToledoUpdate(
+                it.text("id") ?: title, title, it.text("source").orEmpty(), it.text("sourceId"), updateKind(it),
+                it.optLong("date").takeIf { ms -> ms > 0 }?.let(Instant::ofEpochMilli), it.optBoolean("read"),
+            )
+        }.distinctBy { it.id }.sortedByDescending { it.posted ?: Instant.EPOCH }.take(MAX_UPDATES)
+        // Without this number, the rest is still useful.
+        val mail = try {
+            JSONObject(getText("$portalBase/portal/api/emails/unread")).number("value")?.toInt()
+        } catch (_: IOException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
+        return Portal(courses, updates, mail)
+    }
+
+    private fun updateKind(event: JSONObject) = when (event.text("subType")) {
+        "announcement" -> UpdateKind.ANNOUNCEMENT
+        "content" -> UpdateKind.CONTENT
+        "due" -> UpdateKind.DEADLINE
+        "gradebook" -> UpdateKind.GRADE
+        "test" -> UpdateKind.TEST
+        "course_message" -> UpdateKind.MESSAGE
+        else -> if (event.text("eventType") == "message") UpdateKind.MESSAGE else UpdateKind.OTHER
+    }
+
+    private suspend fun portalList(name: String): List<JSONObject> {
+        val list = try {
+            JSONArray(getText("$portalBase/portal/api/$name"))
+        } catch (_: JSONException) {
+            // The login page instead of the data.
+            throw NotSignedIn()
+        }
+        return List(list.length()) { list.getJSONObject(it) }
+    }
+
+    private suspend fun pages(first: String): List<JSONObject> {
+        val all = mutableListOf<JSONObject>()
+        var next: String? = first
+        repeat(MAX_PAGES) {
+            val page = get(next ?: return all)
+            all += page.results()
+            next = page.optJSONObject("paging")?.text("nextPage")?.let { URL(URL(base), it).toString() }
+        }
+        return all
+    }
+
+    private suspend fun get(url: String) = JSONObject(getText(url))
+
+    private suspend fun getText(url: String): String = withContext(Dispatchers.IO) {
+        if (offline) return@withContext kept?.text(url) ?: throw IOException("Not kept on this computer")
+        val connection = connect(URL(url))
+        try {
+            when (val code = connection.responseCode) {
+                200 -> connection.inputStream.bufferedReader().use { it.readText() }
+                    // A login page isn't an answer.
+                    .also { if (it.trimStart().firstOrNull() in setOf('{', '[')) kept?.keep(url, it) }
+                401 -> throw NotSignedIn()
+                else -> throw ToledoRefused(code)
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun connect(url: URL) = (url.openConnection() as HttpURLConnection).apply {
+        connectTimeout = 15_000
+        // The archive is slow.
+        readTimeout = if (url.toString().startsWith(Archive.SITE)) 90_000 else 30_000
+        instanceFollowRedirects = false
+        cookies(url.toString())?.let { setRequestProperty("Cookie", it) }
+    }
+
+    companion object {
+        const val SITE = "https://ultra.edu.kuleuven.cloud"
+        /** Sends the student to KU Leuven's login page, and back here afterwards. */
+        const val LOGIN = "$SITE/ultra/course"
+        /** KU Leuven's own start page for Toledo. It runs apart from [SITE], so it can work while that is down. */
+        const val PORTAL = "https://toledo.kuleuven.be"
+        /** The same start page, opened to log in to it. The app closes it when that is done. */
+        const val PORTAL_LOGIN = "$PORTAL/portal/#/home"
+        /**
+         * Asks Toledo on its own page whether the student is logged in, and gives 200 if so. The address alone
+         * doesn't tell, because an error page or an ended login can have the same one.
+         */
+        const val SIGNED_IN_SCRIPT = "(function(){try{var r=new XMLHttpRequest();r.open('GET','/learn/api/public/v1/users/me',false);r.send();return r.status}catch(e){return 0}})()"
+        const val PORTAL_SIGNED_IN_SCRIPT = "(function(){try{var r=new XMLHttpRequest();r.open('GET','/portal/api/enrollments',false);r.send();return r.status==200&&r.responseText.trim().charAt(0)=='['?200:0}catch(e){return 0}})()"
+        private const val MAX_REDIRECTS = 6
+        private const val MAX_PAGES = 10
+        private const val MAX_UPDATES = 50
+
+        /** A name that Windows accepts. Invisible characters go too, because they can hide what kind of file it really is. */
+        fun safeName(name: String): String {
+            val clean = name.replace(Regex("""[\\/:*?"<>|\p{Cntrl}\p{Cf}]"""), "_").takeLast(120).trimEnd('.', ' ').ifBlank { "file" }
+            return if (Regex("""(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?""").matches(clean)) "_$clean" else clean
+        }
+
+        fun courseUrl(courseId: String) = "$SITE/ultra/courses/${URLEncoder.encode(courseId, "UTF-8")}/outline"
+
+        /** A page of a course in Toledo itself, for what the app can't show, such as a video. */
+        fun pageUrl(courseId: String, contentId: String) = "$SITE/ultra/courses/$courseId/outline/edit/document/$contentId?courseId=$courseId&view=content"
+
+        private fun Double.short() = if (this % 1.0 == 0.0) toLong().toString() else "%.1f".format(java.util.Locale.ROOT, this)
+
+        private fun JSONObject.results(): List<JSONObject> =
+            (optJSONArray("results") ?: JSONArray()).let { a -> List(a.length()) { a.getJSONObject(it) } }
+
+        private fun JSONObject.text(key: String) = if (isNull(key)) null else optString(key).ifBlank { null }
+        private fun JSONObject.number(key: String) = if (isNull(key)) null else optDouble(key).takeIf { !it.isNaN() }
+        private fun JSONObject.time(key: String) = text(key)?.let { runCatching { Instant.parse(it) }.getOrNull() }
+        private fun JSONObject.isAvailable() = optJSONObject("availability")?.text("available") !in setOf("No", "Disabled")
+
+        /** Text fields are plain HTML, or an object with the HTML in "rawText" in some versions. */
+        private fun JSONObject.html(key: String) = optJSONObject(key)?.text("rawText") ?: text(key).orEmpty()
+    }
+}

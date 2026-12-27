@@ -1,0 +1,170 @@
+package toledosolution
+
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import toledosolution.data.KuLoket
+import toledosolution.data.Opener
+import toledosolution.data.Toledo
+import toledosolution.data.VideoStream
+import toledosolution.web.CookieJar
+import toledosolution.web.PageRequest
+import toledosolution.web.PageResults
+import toledosolution.web.WebEngine
+import toledosolution.web.WindowsVault
+import toledosolution.web.importExams
+import toledosolution.web.importPortal
+import toledosolution.web.importTimetable
+import toledosolution.web.play
+import toledosolution.web.show
+import java.awt.Rectangle
+import java.awt.Robot
+import java.awt.Toolkit
+import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import javax.imageio.ImageIO
+
+/**
+ * Logs in with the real browser part of Windows, on a pretend KU Leuven that runs on this computer. The browser
+ * part gets every address from it, so nothing here reaches the real sites.
+ */
+class WebEngineTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val server = MockWebServer()
+    private val asked = ConcurrentLinkedQueue<String>()
+    private val events = LinkedBlockingQueue<String>()
+    private val problems = ConcurrentLinkedQueue<Throwable>()
+    private val external = ConcurrentLinkedQueue<String>()
+
+    private val results = PageResults(
+        timetable = { events += "timetable $it" }, exams = { events += "exams ${it?.map { exam -> exam.title }}" }, printCredit = { events += "credit $it" },
+        portalLogin = { events += "portal $it" }, closed = { events += "closed $it" },
+    )
+
+    @Before fun start() {
+        assumeTrue(Opener.windows)
+        val certificate = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+        server.useHttps(HandshakeCertificates.Builder().heldCertificate(certificate).build().sslSocketFactory(), false)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = answer(request.getHeader("Host").orEmpty(), request.path!!, request.getHeader("Cookie").orEmpty())
+        }
+        server.start()
+        System.setProperty("org.eclipse.swt.browser.EdgeArgs", "--ignore-certificate-errors --no-proxy-server --host-resolver-rules=\"MAP * 127.0.0.1:${server.port}\"")
+    }
+
+    @After fun stop() = server.shutdown()
+
+    private fun page(html: String) = MockResponse().setHeader("Content-Type", "text/html").setBody("<!doctype html><title>Example</title>$html")
+    private fun json(text: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(text)
+    private fun to(address: String) = MockResponse().setResponseCode(302).setHeader("Location", address)
+
+    private fun answer(host: String, path: String, cookies: String): MockResponse {
+        asked += "$host$path"
+        val toledo = "toledo=1" in cookies
+        return when {
+            host == "idp.kuleuven.be" -> page("<h1>Pretend login</h1><input type=password><script>setTimeout(function(){location='https://ultra.edu.kuleuven.cloud/callback'},1500)</script>")
+                .addHeader("Set-Cookie", "idp=1; Path=/idp; Secure; HttpOnly").addHeader("Set-Cookie", "known=1; Domain=.kuleuven.be; Path=/; Max-Age=86400; Secure")
+            path == "/callback" -> to("/ultra/course").addHeader("Set-Cookie", "toledo=1; Path=/; Secure; HttpOnly; SameSite=None")
+            path == "/ultra/course" -> if (toledo) page("<h1>Courses</h1>") else to("https://idp.kuleuven.be/idp/login")
+            path == "/learn/api/public/v1/users/me" -> if (toledo) json("""{"id":"_1_1"}""") else MockResponse().setResponseCode(401)
+            path == "/portal/" -> page("<h1>Portal</h1>")
+            path == "/portal/api/enrollments" -> if ("known=1" in cookies) json("[]") else json("<html>")
+            "StudentSet" in path -> json("""{"d":{"results":[{"Schedulelink":"https://example.org/me.ics"}]}}""")
+            "EvaluationSet" in path -> if ("expand" in path) json("""{"error":{"code":"x"}}""") else json("""{"d":{"results":[{"moduleTitle":"Dynamics","examDate":"20270120"}]}}""")
+            path == "/robots.txt" -> MockResponse().setHeader("Content-Type", "text/plain").setBody("User-agent: *")
+            path == "/film.mp4" -> MockResponse().setHeader("Content-Type", "video/mp4").setBody("not a film")
+            path == "/leave" -> page("<script>location='http://example.org/plain'</script>")
+            path == "/window" -> page("<h1>First</h1><script>window.open('https://www.kuleuven.be/second')</script>")
+            else -> page("<h1>$host$path</h1>")
+        }
+    }
+
+    private fun engine(jar: CookieJar) = WebEngine(folder.root.resolve("web"), jar, external = { external += it }, onMissing = { problems += it })
+    private fun next(what: String) = events.poll(60, TimeUnit.SECONDS).also { if (it == null) shot("missing-$what") } ?: throw AssertionError("No $what. Asked: $asked. Problems: ${problems.map { it.stackTraceToString() }}")
+
+    private fun shot(name: String) = runCatching {
+        val image = Robot().createScreenCapture(Rectangle(Toolkit.getDefaultToolkit().screenSize))
+        ImageIO.write(image, "png", File(System.getProperty("shots")).apply { mkdirs() }.resolve("windows-$name.png"))
+    }
+
+    @Test fun `logs in, stays logged in and logs out`() {
+        val file = folder.root.resolve("logins")
+        val jar = CookieJar(file, WindowsVault) { true }
+        val first = engine(jar)
+        first.show(Toledo.LOGIN, results)
+        Thread.sleep(3000)
+        shot("login")
+        assertEquals("closed ${Toledo.LOGIN}", next("login"))
+        assertTrue("$asked", "idp.kuleuven.be/idp/login" in asked)
+        assertEquals("toledo=1", jar.header("${Toledo.SITE}/learn/api/public/v1/users/me"))
+        assertEquals("known=1", jar.header("https://www.kuleuven.be/"))
+        assertEquals("idp=1; known=1", jar.header("https://idp.kuleuven.be/idp/x"))
+        assertTrue(jar.all.first { it.name == "toledo" }.let { it.httpOnly && it.secure && it.expires == null })
+        assertNotNull(jar.all.first { it.name == "known" }.expires)
+        assertFalse("toledo" in String(file.readBytes(), Charsets.ISO_8859_1))
+
+        first.importTimetable(results)
+        assertEquals("timetable https://example.org/me.ics", next("timetable"))
+        first.importExams(results)
+        assertEquals("exams [Dynamics]", next("exams"))
+        first.importPortal(results)
+        assertEquals("portal true", next("portal"))
+        first.show(KuLoket.FEED, results)
+        assertEquals(setOf("timetable https://example.org/me.ics", "closed ${KuLoket.FEED}"), setOf(next("feed"), next("feed closed")))
+
+        // Links out of the app don't open next to the login.
+        first.show("https://www.kuleuven.be/leave", results)
+        first.show("https://www.kuleuven.be/window", results)
+        Thread.sleep(4000)
+        shot("windows")
+        assertEquals(listOf("http://example.org/plain"), external.toList())
+        assertFalse("$asked", asked.any { "example.org" in it })
+        assertTrue("$asked", "www.kuleuven.be/second" in asked)
+
+        // After a logout, nothing knows who the student was.
+        first.clear()
+        first.awaitClear()
+        assertFalse(file.exists())
+        assertFalse(folder.root.resolve("web").walk().any { it.isFile })
+        asked.clear()
+        events.clear()
+        first.open(PageRequest("${Toledo.SITE}/ultra/course", visible = false) { events += it.address })
+        assertEquals("https://idp.kuleuven.be/idp/login", next("page after the logout"))
+        assertTrue(problems.isEmpty())
+        first.clear()
+        first.awaitClear()
+    }
+
+    @Test fun `an earlier login still counts when the app starts again`() {
+        val file = folder.root.resolve("logins")
+        val cookie = toledosolution.web.Cookie("toledo", "1", "ultra.edu.kuleuven.cloud", "/", true, true, 0, null)
+        CookieJar(file, WindowsVault) { true }.replaceAll(listOf(cookie))
+        val again = engine(CookieJar(file, WindowsVault) { true })
+        again.show(Toledo.LOGIN, results)
+        assertEquals("closed ${Toledo.LOGIN}", next("login"))
+        assertFalse("$asked", asked.any { it.startsWith("idp.") })
+        again.play("Lecture 1", VideoStream("${Toledo.SITE}/film.mp4", "toledo=1")) {}
+        Thread.sleep(6000)
+        shot("video")
+        assertTrue("$asked", "ultra.edu.kuleuven.cloud/film.mp4" in asked)
+        again.clear()
+        again.awaitClear()
+        assertNull(problems.peek())
+    }
+}
