@@ -75,6 +75,22 @@ class ArchiveTest {
         assertTrue("Lectures / Week 1" in recording.html)
     }
 
+    @Test fun `reads a course without tabs, which has only files or only recordings`() = runBlocking {
+        val archive = Archive({ "session=1" }, kept, base)
+        server.enqueue(MockResponse().setBody(resource("archive-course-files")))
+        val course = "archive ULTRA-C200-B-2627"
+        val top = archive.contents(course, null)
+        assertEquals(listOf("Slides", "Exercises"), top.map { it.title })
+        val week = archive.contents(course, top[0].id).single()
+        assertEquals("week 1.pdf", archive.attachments(course, week.id).single().name)
+        assertEquals("exercises.pdf", archive.attachments(course, top[1].id).single().name)
+        assertEquals(1, server.requestCount)
+
+        val recordings = Jsoup.parse(resource("archive-course-files").replace("portal-file\"", "portal-file portal-kaltura-item\"").replace("href=\"/courses", "href=\"https://example.org/courses"))
+        val only = Archive.contents(recordings, null).single()
+        assertEquals(2, Archive.contents(recordings, only.id).size)
+    }
+
     @Test fun `asks the busy site once, and keeps the page`() = runBlocking {
         val archive = Archive({ "session=1" }, kept, base)
         server.enqueue(MockResponse().setBody(resource("archive-courses")))

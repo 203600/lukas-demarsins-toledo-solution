@@ -72,7 +72,7 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
             val page = Jsoup.parse(html)
             if (page.selectFirst(".portal-course-list") == null) throw NotSignedIn()
             // It's still collecting the files of this course.
-            if (url != "$base/" && page.selectFirst(".portal-tabpanel") == null) throw SiteBusy()
+            if (url != "$base/" && page.selectFirst(".portal-tabpanel") == null && onlyTree(page) == null) throw SiteBusy()
             return html
         } catch (_: SocketTimeoutException) {
             throw SiteBusy()
@@ -113,7 +113,11 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
         private fun Element.files() = select("> ul.portal-file-list > li.portal-file")
         private fun Element.title() = selectFirst("> summary")?.children()?.firstOrNull { it.tagName().matches(Regex("h\\d")) }?.text() ?: "Untitled"
 
-        private fun materials(page: Document) = page.selectFirst("#panel-course-materials > .portal-tree")
+        /** The page only has tabs when a course has both files and recordings. Otherwise this is all there is. */
+        private fun onlyTree(page: Document) = page.selectFirst("section.portal-panel > .portal-tree")
+        private fun Element.hasRecordings() = selectFirst(".portal-kaltura-item") != null
+
+        private fun materials(page: Document) = page.selectFirst("#panel-course-materials > .portal-tree") ?: onlyTree(page)?.takeIf { !it.hasRecordings() }
 
         /** The id of an item is its place, such as "0.2" for the third item in the first folder. */
         fun contents(page: Document, folder: String?): List<ContentItem> {
@@ -137,8 +141,8 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
                 Attachment(link.absUrl("href"), file.selectFirst("> span")?.ownText()?.trim()?.ifEmpty { null } ?: "File", null)
             }
 
-        private fun recordings(page: Document) = page.select("#panel-kaltura .portal-section").flatMap { section ->
-            section.select("a[href^=https://]").map { link ->
+        private fun recordings(page: Document) = (page.selectFirst("#panel-kaltura") ?: onlyTree(page)?.takeIf { it.hasRecordings() })?.select(".portal-section").orEmpty().flatMap { section ->
+            section.select("> ul.portal-file-list a[href^=https://]").map { link ->
                 val name = runCatching { URLDecoder.decode(link.text(), "UTF-8") }.getOrDefault(link.text())
                 ContentItem(link.attr("href"), name, "<p>${org.jsoup.nodes.Entities.escape(section.title())}</p>", ContentKind.LINK, link.attr("href"))
             }
