@@ -9,9 +9,11 @@ import org.jsoup.nodes.Element
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.SocketTimeoutException
 import java.net.URLDecoder
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * KU Leuven's temporary archive with the files of all courses, for as long as Blackboard is offline. It's a site
@@ -27,13 +29,27 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
 
     private suspend fun coursePage(courseId: String) = page(url(courseId, base))
 
-    /** The site has a hard time, so a page is only read again after an hour. */
+    /** When the site last failed to give a page. */
+    private val failures = ConcurrentHashMap<String, Instant>()
+
+    /** The site has a hard time, so a page is only read again after an hour, and not right after it failed. */
     private suspend fun page(url: String): Document = withContext(Dispatchers.IO) {
         val recent = kept.date(url)?.let { Duration.between(it, Instant.now()) < Duration.ofHours(1) } == true
-        val html = kept.text(url).takeIf { recent } ?: try {
-            load(url).also { kept.keep(url, it) }
-        } catch (e: IOException) {
-            kept.text(url) ?: throw e
+        val copy = kept.text(url)
+        val sinceFailure = failures[url]?.let { Duration.between(it, Instant.now()) }
+        val html = when {
+            copy != null && (recent || sinceFailure != null && sinceFailure < REST_WITH_COPY) -> copy
+            sinceFailure != null && sinceFailure < REST -> throw SiteBusy()
+            else -> try {
+                load(url).also {
+                    kept.keep(url, it)
+                    failures.remove(url)
+                }
+            } catch (e: IOException) {
+                // After logging in, the student doesn't have to wait.
+                if (copy != null || e !is NotSignedIn) failures[url] = Instant.now()
+                copy ?: throw e
+            }
         }
         Jsoup.parse(html, url)
     }
@@ -58,6 +74,8 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
             // It's still collecting the files of this course.
             if (url != "$base/" && page.selectFirst(".portal-tabpanel") == null) throw SiteBusy()
             return html
+        } catch (_: SocketTimeoutException) {
+            throw SiteBusy()
         } finally {
             connection.disconnect()
         }
@@ -69,6 +87,8 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
         const val LOGIN = "$SITE/"
         /** Gives 200 when the page in the app shows the student's courses. */
         const val SIGNED_IN_SCRIPT = "(function(){return document.querySelector('.portal-course-list')?200:0})()"
+        private val REST = Duration.ofSeconds(10)
+        private val REST_WITH_COPY = Duration.ofMinutes(10)
         private const val ID = "archive "
         private const val RECORDINGS = "recordings"
 

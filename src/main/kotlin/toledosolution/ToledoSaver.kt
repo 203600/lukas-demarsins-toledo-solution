@@ -22,9 +22,22 @@ import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.random.Random
 
 /** The space that the student gave Toledo files is used up. */
 class NoRoom : IOException()
+
+/** How far the saving of one course is. [name] is the file that it's downloading now, with [bytes] so far. */
+data class Saving(
+    val course: String, val done: Int = 0, val total: Int? = null, val name: String? = null, val bytes: Long = 0,
+    val videos: Int = 0, val tooLarge: Int = 0, val failed: Int = 0,
+    /** What the site answered to the last file that failed. */
+    val code: Int? = null,
+    /** The archive is too busy, so the app tries again at this time. */
+    val waitsUntil: Instant? = null,
+)
 
 /**
  * Opens everything in a course, so that [kept] has it for later. Videos only count with [videos]. It goes one file at a time with
@@ -32,17 +45,71 @@ class NoRoom : IOException()
  */
 class ToledoSaver(
     private val toledo: Toledo, private val archive: Archive, private val kept: Kept, private val folder: File,
-    private val videos: Boolean = false, private val pause: Long = PAUSE, private val onFile: (Int) -> Unit = {},
+    private val videos: Boolean = false, private val pause: Long = PAUSE, private val waits: List<Long> = WAITS, private val onProgress: (Saving) -> Unit = {},
 ) {
-    private var files = 0
+    private class Wanted(val url: String, val name: String?, val item: ContentItem)
+
+    /** The files of a course in the archive, which has them all on one page. */
+    private var wanted: MutableList<Wanted>? = null
+    private var failuresInARow = 0
+    private var saving = Saving("")
+        set(value) {
+            field = value
+            onProgress(value)
+        }
 
     suspend fun save(course: Course, userId: String?) {
-        files = 0
+        saving = Saving(course.id)
+        failuresInARow = 0
+        wanted = if (Archive.has(course.id)) mutableListOf() else null
         if (!Archive.has(course.id)) {
             skipRefused { toledo.announcements(course) }
             if (userId != null) skipRefused { toledo.grades(course.id, userId) }
         }
+        if (wanted != null) patiently { archive.contents(course.id, null) }
         folder(course.id, null, 0)
+        val files = wanted?.distinctBy { it.url } ?: return
+        wanted = null
+        saving = saving.copy(total = files.size)
+        val queue = ArrayDeque(files)
+        val tries = mutableMapOf<String, Int>()
+        while (queue.isNotEmpty()) {
+            val next = queue.removeFirst()
+            try {
+                file(next.url, next.name, next.item)
+                failuresInARow = 0
+            } catch (e: IOException) {
+                rest(e)
+                // It comes back after the other files, because the problem can be with this one alone.
+                if (tries.merge(next.url, 1, Int::plus)!! < MAX_TRIES) queue.addLast(next) else failed(e)
+            }
+        }
+    }
+
+    /** Tries [load] again later for as long as the archive is too busy. */
+    private suspend fun <T> patiently(load: suspend () -> T): T {
+        while (true) {
+            try {
+                return load().also { failuresInARow = 0 }
+            } catch (e: IOException) {
+                rest(e)
+            }
+        }
+    }
+
+    /** Leaves the archive alone for a while, longer each time. Throws [e] when waiting doesn't help, or when it took too long. */
+    private suspend fun rest(e: IOException) {
+        if (e is NotSignedIn || e is NoRoom || e is ToledoRefused && !e.down && !e.busy) throw e
+        val wait = waits.getOrNull(failuresInARow++) ?: throw e
+        // Not all students at the same moment.
+        val time = wait + (wait * Random.nextDouble(0.5)).toLong()
+        saving = saving.copy(waitsUntil = Instant.now().plusMillis(time))
+        delay(time)
+        saving = saving.copy(waitsUntil = null)
+    }
+
+    private fun failed(e: IOException) {
+        saving = saving.copy(failed = saving.failed + 1, code = (e as? ToledoRefused)?.code)
     }
 
     private suspend fun folder(course: String, id: String?, depth: Int) {
@@ -65,17 +132,31 @@ class ToledoSaver(
     }
 
     private suspend fun file(url: String, name: String?, item: ContentItem) {
-        if (!videos && name != null && Kept.isVideo(name)) return
+        wanted?.let {
+            it += Wanted(url, name, item)
+            return
+        }
+        if (!videos && name != null && Kept.isVideo(name)) {
+            saving = saving.copy(videos = saving.videos + 1)
+            return
+        }
         val saved = kept.fileDate(url)
         if (saved == null || item.modified?.isAfter(saved) == true) {
             // Otherwise it would push out the files that the student opened.
             if (kept.room() < MIN_ROOM) throw NoRoom()
-            val file = skipRefused { toledo.download(url, folder, name, videos, minOf(kept.room(), kept.largest())) } ?: return
+            saving = saving.copy(name = name ?: item.title, bytes = 0)
+            val file = skipRefused {
+                toledo.download(url, folder, name, videos, minOf(kept.room(), kept.largest())) { if (it - saving.bytes >= STEP) saving = saving.copy(bytes = it) }
+            } ?: return
             // It was too large to keep.
-            if (file.parentFile == folder) file.delete()
+            if (file.parentFile == folder) {
+                file.delete()
+                saving = saving.copy(tooLarge = saving.tooLarge + 1)
+                return
+            }
             delay(pause)
         }
-        onFile(++files)
+        saving = saving.copy(done = saving.done + 1)
     }
 
     /** One item that Toledo doesn't give must not stop the rest. */
@@ -86,17 +167,25 @@ class ToledoSaver(
     } catch (e: SiteBusy) {
         throw e
     } catch (_: IsVideo) {
+        saving = saving.copy(videos = saving.videos + 1)
         null
     } catch (_: TooLarge) {
+        saving = saving.copy(tooLarge = saving.tooLarge + 1)
         null
     } catch (e: IOException) {
-        if (e is ToledoRefused && !e.down && !e.busy) null else throw e
+        if (e !is ToledoRefused || e.down || e.busy) throw e
+        failed(e)
+        null
     }
 
     companion object {
         private const val MAX_DEPTH = 12
         /** Many students can use the app at the same time, so each one goes slowly. */
         private const val PAUSE = 1000L
+        private const val MAX_TRIES = 3
+        /** In milliseconds, after each failure in a row. */
+        private val WAITS = listOf(1L, 2, 5, 10, 15, 15).map { it * 60_000 }
+        private const val STEP = 500_000L
         private const val ALL = "all"
         private const val MIN_ROOM = 100_000_000L
 
@@ -128,3 +217,27 @@ class ToledoSaver(
         }
     }
 }
+
+/** Which file is on its way, so that a slow archive doesn't look stuck. */
+fun savingText(saving: Saving): String {
+    saving.waitsUntil?.let {
+        val time = DateTimeFormatter.ofPattern("HH:mm").format(it.atZone(ZoneId.systemDefault()))
+        return t("The archive is busy. The app tries again at $time.", "Het archief is druk bezet. De app probeert het opnieuw om $time.", "Les archives sont surchargées. L'app réessaie à $time.") +
+            saving.total?.let { total -> " (${saving.done}/$total)" }.orEmpty()
+    }
+    val total = saving.total ?: return t("Looking for the files…", "Bestanden zoeken…", "Recherche des fichiers…")
+    val at = minOf(saving.done + saving.videos + saving.tooLarge + saving.failed + 1, total)
+    val size = if (saving.bytes > 0) " (${saving.bytes / 1_000_000} MB)" else ""
+    return t("Saving file $at of $total", "Bestand $at van $total bewaren", "Enregistrement du fichier $at sur $total") + saving.name?.let { ": $it$size" }.orEmpty()
+}
+
+/** What was saved, and why the rest wasn't. */
+fun savedText(saving: Saving) = listOfNotNull(
+    t("Files on your computer: ${saving.done}.", "Bestanden op je computer: ${saving.done}.", "Fichiers sur ton ordinateur : ${saving.done}."),
+    saving.videos.takeIf { it > 0 }?.let { t("Videos skipped: $it. You can turn them on in the settings.", "Video's overgeslagen: $it. Je kunt ze aanzetten in de instellingen.", "Vidéos ignorées : $it. Tu peux les activer dans les réglages.") },
+    saving.tooLarge.takeIf { it > 0 }?.let { t("Too large: $it.", "Te groot: $it.", "Trop volumineux : $it.") },
+    saving.failed.takeIf { it > 0 }?.let {
+        val code = saving.code?.let { code -> " ($code)" }.orEmpty()
+        t("Not given by the archive: $it$code.", "Niet gekregen van het archief: $it$code.", "Refusés par les archives : $it$code.")
+    },
+).joinToString(" ")

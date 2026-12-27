@@ -51,8 +51,8 @@ data class ToledoState(
     val keptAt: Instant? = null,
     /** From KU Leuven's temporary archive. Null when the student isn't logged in there. */
     val archive: List<Course>? = null,
-    /** The course whose files the app is saving because the student asked, and how many it has. */
-    val saving: Pair<String, Int>? = null,
+    /** The course whose files the app is saving because the student asked. */
+    val saving: Saving? = null,
 ) {
     /** There are courses to show, maybe from an earlier time. */
     val known get() = userId != null
@@ -250,21 +250,21 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
     fun save(course: Course, onDone: (String) -> Unit) {
         if (saving?.isActive == true) return
         saving = scope.launch {
-            var count = 0
-            mutable.update { it.copy(saving = course.id to 0) }
-            val saver = ToledoSaver(api, archive, kept, File(folder, "saving"), store.settings.toledoSaveVideos) { files ->
-                count = files
-                mutable.update { it.copy(saving = course.id to files) }
+            var last = Saving(course.id)
+            mutable.update { it.copy(saving = last) }
+            val saver = ToledoSaver(api, archive, kept, File(folder, "saving"), store.settings.toledoSaveVideos) { now ->
+                last = now
+                mutable.update { it.copy(saving = now) }
             }
             val message = try {
                 withContext(Dispatchers.IO) { saver.save(course, state.value.userId) }
-                t("Files on your computer: $count", "Bestanden op je computer: $count", "Fichiers sur ton ordinateur : $count")
+                savedText(last)
             } catch (_: NotSignedIn) {
                 t("Log in to the archive again, then try once more", "Log opnieuw in bij het archief en probeer nog eens", "Reconnecte-toi aux archives, puis réessaie")
             } catch (_: NoRoom) {
                 t("There's no more space for Toledo files. You can change that in the settings.", "Er is geen plaats meer voor Toledo-bestanden. Dat kun je aanpassen in de instellingen.", "Il n'y a plus de place pour les fichiers Toledo. Tu peux changer cela dans les réglages.")
             } catch (_: IOException) {
-                t("It stopped after $count files. Try again later to get the rest.", "Het stopte na $count bestanden. Probeer later opnieuw voor de rest.", "Arrêté après $count fichiers. Réessaie plus tard pour le reste.")
+                t("The archive stopped answering. Try again later to get the rest.", "Het archief antwoordt niet meer. Probeer later opnieuw voor de rest.", "Les archives ne répondent plus. Réessaie plus tard pour le reste.") + " " + savedText(last)
             } finally {
                 mutable.update { it.copy(saving = null) }
             }

@@ -187,7 +187,7 @@ class Toledo(
     )
 
     /** Saves the file at [url] in [folder]. Without [videos], it stops with [IsVideo] before downloading one, and with [TooLarge] after [max] bytes. */
-    suspend fun download(url: String, folder: File, name: String? = null, videos: Boolean = true, max: Long = Long.MAX_VALUE): File = withContext(Dispatchers.IO) {
+    suspend fun download(url: String, folder: File, name: String? = null, videos: Boolean = true, max: Long = Long.MAX_VALUE, onBytes: (Long) -> Unit = {}): File = withContext(Dispatchers.IO) {
         if (offline) return@withContext kept?.file(url) ?: throw IOException("Not kept on this computer")
         val file = try {
             follow(url) { address, connection ->
@@ -195,7 +195,7 @@ class Toledo(
                 if (!videos && (Kept.isVideo(target.name) || connection.contentType.orEmpty().startsWith("video/"))) throw IsVideo(target.name)
                 folder.mkdirs()
                 if (connection.contentLengthLong > max) throw TooLarge()
-                connection.inputStream.use { input -> target.outputStream().use { input.copyUpTo(max, it) } }
+                connection.inputStream.use { input -> target.outputStream().use { input.copyUpTo(max, it, onBytes) } }
                 target
             }
         } catch (e: IsVideo) {
@@ -210,7 +210,7 @@ class Toledo(
         kept?.keep(url, file) ?: file
     }
 
-    private fun InputStream.copyUpTo(max: Long, output: OutputStream) {
+    private fun InputStream.copyUpTo(max: Long, output: OutputStream, onBytes: (Long) -> Unit) {
         val buffer = ByteArray(64 * 1024)
         var total = 0L
         while (true) {
@@ -219,6 +219,7 @@ class Toledo(
             total += count
             if (total > max) throw TooLarge()
             output.write(buffer, 0, count)
+            onBytes(total)
         }
     }
 

@@ -210,15 +210,65 @@ class ArchiveTest {
             }
         }
         val course = Archive.courses(Jsoup.parse(resource("archive-courses"))).first()
-        var count = 0
-        ToledoSaver(Toledo({ "session=1" }, base, base, kept), Archive({ "session=1" }, kept, base), kept, folder.newFolder("saving"), pause = 0) { count = it }.save(course, null)
-        assertEquals(2, count)
+        var last = Saving("")
+        ToledoSaver(Toledo({ "session=1" }, base, base, kept), Archive({ "session=1" }, kept, base), kept, folder.newFolder("saving"), pause = 0) { last = it }.save(course, null)
+        assertEquals(listOf(2, 3, 1, 0), listOf(last.done, last.total, last.videos, last.failed))
         assertEquals("overview.pdf", kept.file("$base/courses/ULTRA-C100-B-2627/files/xid-1_1")?.name)
         val full = Kept(folder.newFolder("full"), spare = 0) { 1000 }
         assertThrows(NoRoom::class.java) {
             runBlocking { ToledoSaver(Toledo({ "session=1" }, base, base, full), Archive({ "session=1" }, full, base), full, folder.newFolder("saving2"), pause = 0).save(course, null) }
         }
         Unit
+    }
+
+    /** Saves the example course from a site that gives [answer] for its files. */
+    private fun saveCourse(own: Kept, page: () -> MockResponse = { coursePage() }, answer: (String) -> MockResponse): Pair<List<Saving>, Throwable?> {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = if ("/files/" in request.path!!) answer(request.path!!) else page()
+        }
+        val steps = mutableListOf<Saving>()
+        val course = Archive.courses(Jsoup.parse(resource("archive-courses"))).first()
+        val saver = ToledoSaver(
+            Toledo({ "session=1" }, base, base, own), Archive({ "session=1" }, own, base), own, folder.newFolder(), videos = true, pause = 0, waits = List(4) { 1L },
+        ) { steps += it }
+        return steps to runBlocking { runCatching { saver.save(course, null) } }.exceptionOrNull()
+    }
+
+    private fun coursePage() = MockResponse().setBody(resource("archive-course").replace("href=\"/courses", "href=\"$base/courses"))
+    private fun roomy() = Kept(folder.newFolder(), spare = 0, videos = { true }) { 1_000_000_000 }
+
+    @Test fun `waits for a busy archive and goes on with the other files`() {
+        // One file fails the first time.
+        var first = true
+        val (steps, problem) = saveCourse(roomy()) {
+            if (it.endsWith("xid-1_1") && first) MockResponse().setResponseCode(503).also { first = false } else MockResponse().setBody("file")
+        }
+        assertNull(problem)
+        assertEquals(listOf(3, 3, 0), steps.last().let { listOf(it.done, it.total, it.failed) })
+        assertTrue(steps.any { it.waitsUntil != null } && steps.last().waitsUntil == null)
+
+        // One file never works.
+        val (broken, none) = saveCourse(roomy()) { if (it.endsWith("xid-1_1")) MockResponse().setResponseCode(500) else MockResponse().setBody("file") }
+        assertNull(none)
+        assertEquals(listOf(2, 1, 500), broken.last().let { listOf(it.done, it.failed, it.code) })
+
+        // Nothing works: it stops after the last wait.
+        val before = server.requestCount
+        val (down, stopped) = saveCourse(roomy()) { MockResponse().setResponseCode(503) }
+        assertTrue(stopped is ToledoRefused)
+        assertEquals(0, down.last().done)
+        assertEquals(1 + 5, server.requestCount - before)
+    }
+
+    @Test fun `asks a busy archive for an old course page only once`() {
+        val own = roomy()
+        saveCourse(own) { MockResponse().setBody("file") }
+        folder.root.walk().filter { it.isFile }.forEach { it.setLastModified(System.currentTimeMillis() - 2 * 3600_000) }
+        val before = server.requestCount
+        val (steps, problem) = saveCourse(own, { MockResponse().setResponseCode(503) }) { MockResponse().setBody("file") }
+        assertNull(problem)
+        assertEquals(3, steps.last().done)
+        assertEquals(1, server.requestCount - before)
     }
 
     @Test fun `removes the files that weren't opened for the longest time`() {

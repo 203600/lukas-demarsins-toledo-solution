@@ -60,9 +60,13 @@ import toledosolution.data.Grade
 import toledosolution.data.NotSignedIn
 import toledosolution.data.SiteBusy
 import toledosolution.data.Toledo
+import toledosolution.Saving
+import toledosolution.savingText
 import toledosolution.t
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlin.random.Random
 
 /** Where a course screen gets its data. Tests replace it with fixed answers. */
 interface CourseSource {
@@ -72,14 +76,18 @@ interface CourseSource {
     suspend fun grades(courseId: String): List<Grade>
 }
 
-/** Shows a spinner, then the result or what went wrong. */
+/** Shows a spinner, then the result or what went wrong. A busy site is asked again by itself, after a longer wait each time. */
 @Composable
 fun <T> Loaded(vararg keys: Any?, load: suspend () -> T, content: @Composable (T) -> Unit) {
     var attempt by remember(*keys) { mutableIntStateOf(0) }
     var result by remember(*keys) { mutableStateOf<Result<T>?>(null) }
+    var busyTimes by remember(*keys) { mutableIntStateOf(0) }
+    // Seconds until the next try. Null while it's trying.
+    var wait by remember(*keys) { mutableStateOf<Int?>(null) }
     LaunchedEffect(*keys, attempt) {
         result = null
-        result = try {
+        wait = null
+        val answer = try {
             Result.success(load())
         } catch (e: CancellationException) {
             throw e
@@ -87,27 +95,48 @@ fun <T> Loaded(vararg keys: Any?, load: suspend () -> T, content: @Composable (T
             if (e !is IOException) Errors.note(e)
             Result.failure(e)
         }
+        result = answer
+        if (answer.exceptionOrNull() is SiteBusy) {
+            val seconds = busyWait(busyTimes++)
+            // Not all students at the same moment.
+            for (left in seconds + Random.nextInt(seconds / 3) downTo 1) {
+                wait = left
+                delay(1000)
+            }
+            attempt++
+        }
     }
     val current = result
     when {
+        current == null && busyTimes > 0 -> Column(Modifier.padding(20.dp)) {
+            EmptyNote(t("The archive is busy. Trying again now, which can take a minute or two…", "Het archief is druk bezet. De app probeert het nu opnieuw, dat kan een paar minuten duren…", "Les archives sont surchargées. L'app réessaie, cela peut prendre une ou deux minutes…"))
+            CircularProgressIndicator()
+        }
         current == null -> Box(Modifier.fillMaxWidth().padding(40.dp), Alignment.Center) { CircularProgressIndicator() }
         current.isSuccess -> content(current.getOrThrow())
         else -> Column(Modifier.padding(20.dp)) {
+            val busy = current.exceptionOrNull() is SiteBusy
             EmptyNote(
-                when (current.exceptionOrNull()) {
-                    is NotSignedIn -> t("Your Toledo login has ended. Go back and log in again.", "Je bent uitgelogd bij Toledo. Ga terug en log opnieuw in.", "Ta session Toledo est terminée. Retourne en arrière et reconnecte-toi.")
-                    is SiteBusy -> t("The website is busy. Wait a minute and try again.", "De website is druk bezet. Wacht een minuut en probeer opnieuw.", "Le site est surchargé. Attends une minute et réessaie.")
+                when {
+                    current.exceptionOrNull() is NotSignedIn -> t("Your Toledo login has ended. Go back and log in again.", "Je bent uitgelogd bij Toledo. Ga terug en log opnieuw in.", "Ta session Toledo est terminée. Retourne en arrière et reconnecte-toi.")
+                    busy -> (wait ?: 0).let {
+                        val time = if (it < 100) "$it s" else "${(it + 59) / 60} min"
+                        t("The archive is busy. The app tries again by itself in $time.", "Het archief is druk bezet. De app probeert het vanzelf opnieuw over $time.", "Les archives sont surchargées. L'app réessaie toute seule dans $time.")
+                    }
                     else -> t("Couldn't load this. Check your connection and try again.", "Kon dit niet laden. Controleer je verbinding en probeer opnieuw.", "Chargement impossible. Vérifie ta connexion et réessaie.")
                 },
             )
-            OutlinedButton({ attempt++ }) { Text(t("Try again", "Opnieuw proberen", "Réessayer")) }
+            OutlinedButton({ attempt++ }) { Text(if (busy) t("Try now", "Nu proberen", "Essayer maintenant") else t("Try again", "Opnieuw proberen", "Réessayer")) }
         }
     }
 }
 
+/** In seconds, after a busy site was asked [times] times before. */
+private fun busyWait(times: Int) = listOf(30, 60, 120, 300, 600).let { it[minOf(times, it.lastIndex)] }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps: BackSteps, keptAt: java.time.Instant? = null, saving: Pair<String, Int>? = null, onBack: () -> Unit) {
+fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps: BackSteps, keptAt: java.time.Instant? = null, saving: Saving? = null, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Ids and names of the open folders, outermost first.
     var path by rememberSaveable { mutableStateOf(emptyList<List<String>>()) }
@@ -147,7 +176,8 @@ fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps
         )
         if (archive && path.isEmpty()) TextButton({ actions.saveCourse(course) }, Modifier.padding(horizontal = 8.dp), enabled = saving == null) {
             Text(
-                if (saving?.first == course.id) t("Saving files: ${saving.second}", "Bestanden bewaren: ${saving.second}", "Fichiers enregistrés : ${saving.second}")
+                if (saving?.course == course.id) savingText(saving)
+                else if (saving != null) t("Another course is being saved first", "Er wordt eerst een ander vak bewaard", "Un autre cours est d'abord enregistré")
                 else t("Save all files of this course", "Alle bestanden van dit vak bewaren", "Enregistrer tous les fichiers de ce cours"),
             )
         }

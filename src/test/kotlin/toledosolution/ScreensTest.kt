@@ -29,9 +29,11 @@ import toledosolution.data.Course
 import toledosolution.data.Exam
 import toledosolution.data.Grade
 import toledosolution.data.Settings
+import toledosolution.data.SiteBusy
 import toledosolution.ui.AppTheme
 import toledosolution.ui.BackSteps
 import toledosolution.ui.CourseSource
+import toledosolution.ui.Loaded
 import toledosolution.ui.Page
 import toledosolution.ui.Root
 import toledosolution.ui.UiActions
@@ -80,6 +82,31 @@ class ScreensTest {
             val folder = File(System.getProperty("shots")).apply { mkdirs() }
             ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(folder, "$name.png"))
         }
+
+    @Test fun `a busy archive is asked again by itself`() = runDesktopComposeUiTest(1240, 820) {
+        var asked = 0
+        mainClock.autoAdvance = false
+        setContent {
+            AppTheme(false) {
+                Loaded("course", load = { if (++asked < 3) throw SiteBusy() else "The files" }) { androidx.compose.material3.Text(it) }
+            }
+        }
+        mainClock.advanceTimeBy(2000)
+        onNodeWithText("The archive is busy. The app tries again by itself in", substring = true).assertIsDisplayed()
+        assertEquals(1, asked)
+        mainClock.advanceTimeBy(45_000)
+        assertEquals(2, asked)
+        mainClock.advanceTimeBy(90_000)
+        assertEquals(3, asked)
+        onNodeWithText("The files").assertIsDisplayed()
+    }
+
+    @Test fun `shows how far saving is`() {
+        Lang.use("nl")
+        assertEquals("Bestand 3 van 48 bewaren: Part 0.pdf (12 MB)", savingText(Saving("c", done = 2, total = 48, name = "Part 0.pdf", bytes = 12_400_000)))
+        assertTrue(savingText(Saving("c", waitsUntil = Instant.now())).startsWith("Het archief is druk bezet."))
+        assertEquals("Bestanden op je computer: 2. Niet gekregen van het archief: 1 (404).", savedText(Saving("c", done = 2, failed = 1, code = 404)))
+    }
 
     @Test fun `the archive while Toledo is down`() = screen(
         "archive", Page.TOLEDO, toledo = ToledoState(failed = true, down = true, signedIn = false, archive = courses.map { it.copy(id = "archive ${it.id}") }),
