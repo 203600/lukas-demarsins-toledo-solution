@@ -73,7 +73,7 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
             }) { Text(t("Log out and erase", "Uitloggen en wissen", "Se déconnecter et effacer")) }
         },
         dismissButton = { TextButton({ leaving = false }) { Text(t("Cancel", "Annuleren", "Annuler")) } },
-        title = { Text(t("Log out of Toledo?", "Uitloggen bij Toledo?", "Se déconnecter de Toledo ?")) },
+        title = { Text(t("Log out?", "Uitloggen?", "Se déconnecter ?")) },
         text = { Text(t("This also erases the course files that the app saved on this computer. Your exams stay.", "Dit wist ook de bestanden van je vakken die de app op deze computer bewaarde. Je examens blijven staan.", "Cela efface aussi les fichiers de tes cours enregistrés sur cet ordinateur. Tes examens restent.")) },
     )
     val deadlines = toledo.calendar.filter { it.end > state.now }.take(5)
@@ -83,7 +83,7 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
         LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { ScreenTitle("Toledo") }
+                    Column(Modifier.weight(1f)) { ScreenTitle(t("Courses", "Vakken", "Cours")) }
                     if (toledo.known || toledo.portal != null || toledo.archive != null) TextButton({ leaving = true }) { Text(t("Log out", "Uitloggen", "Se déconnecter")) }
                     if (toledo.loading && toledo.known) CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp))
                     else if (toledo.known) IconButton(actions.refreshToledo) { Icon(Icons.Rounded.Refresh, t("Refresh", "Vernieuwen", "Actualiser")) }
@@ -94,18 +94,18 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
             if (!toledo.signedIn && !archived && !(toledo.loading && toledo.known)) item { state.settings.ownComputer?.let { LoginCard(toledo, it, actions) } ?: ComputerCard(actions) }
             if (state.settings.ownComputer != null) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ToledoTile("KU Loket", Icons.Rounded.ManageAccounts, Modifier.weight(1f)) { actions.open(Links.KU_LOKET) }
+                    ToledoTile(t("Student portal", "Studentenportaal", "Portail étudiant"), Icons.Rounded.ManageAccounts, Modifier.weight(1f)) { actions.open(Links.KU_LOKET) }
                 }
             }
             if (toledo.archived.isNotEmpty()) {
-                item { SectionTitle(t("Toledo archive", "Toledo-archief", "Archives de Toledo")) }
+                item { SectionTitle(t("Archive", "Archief", "Archives")) }
                 if (archived) item { ToledoDown(toledo, actions) }
-                item { EmptyNote(t("The files and lesson recordings of your courses. KU Leuven offers these while Toledo is down, and asks to only open what you need now. Files can be up to 4 weeks old. Loading is slow the first time, and fast after that.", "De bestanden en lesopnames van je vakken. KU Leuven biedt ze aan zolang Toledo plat ligt, en vraagt om enkel te openen wat je nu nodig hebt. Bestanden kunnen tot 4 weken oud zijn. Laden is de eerste keer traag, en daarna snel.", "Les fichiers et enregistrements de tes cours. KU Leuven les propose tant que Toledo est en panne, et demande de n'ouvrir que ce qu'il te faut maintenant. Les fichiers peuvent dater de 4 semaines. Le chargement est lent la première fois, puis rapide.")) }
+                item { EmptyNote(t("The files and lesson recordings of your courses. Your university offers these while your courses can't be reached, and asks to only open what you need now. Files can be up to 4 weeks old. Loading is slow the first time, and fast after that.", "De bestanden en lesopnames van je vakken. Je universiteit biedt ze aan zolang je vakken niet bereikbaar zijn, en vraagt om enkel te openen wat je nu nodig hebt. Bestanden kunnen tot 4 weken oud zijn. Laden is de eerste keer traag, en daarna snel.", "Les fichiers et enregistrements de tes cours. Ton université les propose tant que tes cours sont inaccessibles, et demande de n'ouvrir que ce qu'il te faut maintenant. Les fichiers peuvent dater de 4 semaines. Le chargement est lent la première fois, puis rapide.")) }
                 items(toledo.archived, key = { it.id }) { CourseRow(it) { onCourse(it.id) } }
                 item { TextButton({ actions.open(Archive.LOGIN) }) { Text(t("Log in to the archive again", "Log opnieuw in bij het archief", "Se reconnecter aux archives")) } }
             }
             if (toledo.known) {
-                if (toledo.signedIn && toledo.failed) item { EmptyNote(if (toledo.down) t("Your courses can't be reached right now", "Je vakken zijn even niet bereikbaar", "Tes cours sont inaccessibles pour le moment") + ". " + t("The part of Toledo with your courses isn't answering. Its start page, with your updates, may still work.", "Het deel van Toledo met je vakken antwoordt niet. De startpagina met je updates werkt misschien nog wel.", "La partie de Toledo avec tes cours ne répond pas. Sa page d'accueil, avec tes nouveautés, fonctionne peut-être encore.") else t("Couldn't refresh Toledo. Press F5 to try again.", "Kon Toledo niet vernieuwen. Druk op F5 om opnieuw te proberen.", "Impossible d'actualiser Toledo. Appuie sur F5 pour réessayer.") + " " + keptText(toledo.keptAt)) }
+                if (toledo.signedIn && toledo.failed) item { EmptyNote(if (toledo.down) t("Your courses can't be reached right now", "Je vakken zijn even niet bereikbaar", "Tes cours sont inaccessibles pour le moment") + ". " + t("The part with your courses isn't answering. The start page, with your updates, may still work.", "Het deel met je vakken antwoordt niet. De startpagina met je updates werkt misschien nog wel.", "La partie avec tes cours ne répond pas. La page d'accueil, avec tes nouveautés, fonctionne peut-être encore.") else t("Couldn't refresh your courses. Press F5 to try again.", "Kon je vakken niet vernieuwen. Druk op F5 om opnieuw te proberen.", "Impossible d'actualiser tes cours. Appuie sur F5 pour réessayer.") + " " + keptText(toledo.keptAt)) }
                 updates(toledo, all, { all = true }, onCourse)
                 item { SectionTitle("Deadlines") }
                 if (deadlines.isEmpty()) item { EmptyNote(t("Nothing due in the coming weeks.", "De komende weken hoef je niets in te dienen.", "Rien à remettre dans les prochaines semaines.")) }
@@ -151,7 +151,7 @@ fun keptText(at: Instant?): String {
 private fun ToledoDown(toledo: ToledoState, actions: UiActions) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (toledo.loading) t("Checking whether Toledo is back…", "Kijken of Toledo terug is…", "Vérification de Toledo…") else t("Toledo itself isn't back yet.", "Toledo zelf werkt nog niet.", "Toledo ne fonctionne pas encore."),
+            if (toledo.loading) t("Checking whether your courses are back…", "Kijken of je vakken terug zijn…", "Vérification de tes cours…") else t("The normal site isn't back yet.", "De gewone site werkt nog niet.", "Le site normal ne fonctionne pas encore."),
             Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         TextButton(actions.refreshToledo, enabled = !toledo.loading) { Text(t("Try again", "Opnieuw proberen", "Réessayer")) }
@@ -163,13 +163,13 @@ private fun LoginCard(toledo: ToledoState, own: Boolean, actions: UiActions) {
     val colors = MaterialTheme.colorScheme
     Card(colors = CardDefaults.cardColors(colors.primaryContainer, colors.onPrimaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(8.dp)) {
-            Text(if (toledo.down) t("Your courses can't be reached right now", "Je vakken zijn even niet bereikbaar", "Tes cours sont inaccessibles pour le moment") else if (toledo.known && toledo.failed) t("Toledo can't be reached", "Toledo is niet bereikbaar", "Toledo est inaccessible") else if (toledo.expired) t("Log in to Toledo again", "Log opnieuw in bij Toledo", "Reconnecte-toi à Toledo") else t("Log in to Toledo", "Log in bij Toledo", "Connecte-toi à Toledo"), style = MaterialTheme.typography.titleMedium)
+            Text(if (toledo.down) t("Your courses can't be reached right now", "Je vakken zijn even niet bereikbaar", "Tes cours sont inaccessibles pour le moment") else if (toledo.known && toledo.failed) t("Your courses can't be reached", "Je vakken zijn niet bereikbaar", "Tes cours sont inaccessibles") else if (toledo.expired) t("Log in again", "Log opnieuw in", "Reconnecte-toi") else t("Log in", "Inloggen", "Connecte-toi"), style = MaterialTheme.typography.titleMedium)
             Text(
                 if (toledo.known) keptText(toledo.keptAt)
-                else if (toledo.archived.isNotEmpty()) t("Below are your files, from KU Leuven's temporary archive.", "Hieronder staan je bestanden, uit het tijdelijke archief van KU Leuven.", "Voici tes fichiers, des archives temporaires de KU Leuven.")
-                else if (toledo.down && toledo.portal != null) t("Below are your courses and what's new, from Toledo's start page.", "Hieronder staan je vakken en wat er nieuw is, van de startpagina van Toledo.", "Voici tes cours et les nouveautés, depuis la page d'accueil de Toledo.")
-                else if (toledo.down) t("The part of Toledo with your courses isn't answering. Its start page, with your updates, may still work.", "Het deel van Toledo met je vakken antwoordt niet. De startpagina met je updates werkt misschien nog wel.", "La partie de Toledo avec tes cours ne répond pas. Sa page d'accueil, avec tes nouveautés, fonctionne peut-être encore.")
-                else if (toledo.failed) t("Couldn't reach Toledo. Check your connection and try again.", "Kon Toledo niet bereiken. Controleer je verbinding en probeer opnieuw.", "Impossible de joindre Toledo. Vérifie ta connexion et réessaie.")
+                else if (toledo.archived.isNotEmpty()) t("Below are your files, from the temporary archive.", "Hieronder staan je bestanden, uit het tijdelijke archief.", "Voici tes fichiers, des archives temporaires.")
+                else if (toledo.down && toledo.portal != null) t("Below are your courses and what's new, from the start page.", "Hieronder staan je vakken en wat er nieuw is, van de startpagina.", "Voici tes cours et les nouveautés, depuis la page d'accueil.")
+                else if (toledo.down) t("The part with your courses isn't answering. The start page, with your updates, may still work.", "Het deel met je vakken antwoordt niet. De startpagina met je updates werkt misschien nog wel.", "La partie avec tes cours ne répond pas. La page d'accueil, avec tes nouveautés, fonctionne peut-être encore.")
+                else if (toledo.failed) t("Couldn't reach your courses. Check your connection and try again.", "Kon je vakken niet bereiken. Controleer je verbinding en probeer opnieuw.", "Impossible de joindre tes cours. Vérifie ta connexion et réessaie.")
                 else t("See your courses, files, announcements, grades and deadlines here. You log in on KU Leuven's own page.", "Zie hier je vakken, bestanden, aankondigingen, punten en deadlines. Je logt in op de pagina van KU Leuven zelf.", "Vois ici tes cours, fichiers, annonces, notes et échéances. Tu te connectes sur la page de KU Leuven même."),
             )
             if (!own) Text(t("Everything on this computer is erased when you close the app.", "Alles op deze computer wordt gewist als je de app sluit.", "Tout est effacé de cet ordinateur quand tu fermes l'appli."), style = MaterialTheme.typography.bodySmall)
@@ -177,18 +177,18 @@ private fun LoginCard(toledo: ToledoState, own: Boolean, actions: UiActions) {
             if (archive) {
                 Text(
                     if (toledo.archiveBusy) t("The archive is very busy. The app keeps trying by itself.", "Het archief is erg druk. De app blijft vanzelf proberen.", "Les archives sont très occupées. L'appli continue d'essayer.")
-                    else t("Your files and lesson recordings are in KU Leuven's temporary archive. Log in there to open your courses.", "Je bestanden en lesopnames staan in het tijdelijke archief van KU Leuven. Log daar in om je vakken te openen.", "Tes fichiers et enregistrements sont dans les archives temporaires de KU Leuven. Connecte-toi là pour ouvrir tes cours."),
+                    else t("Your files and lesson recordings are in a temporary archive. Log in on KU Leuven's own page to open your courses.", "Je bestanden en lesopnames staan in een tijdelijk archief. Log in op de pagina van KU Leuven zelf om je vakken te openen.", "Tes fichiers et enregistrements sont dans des archives temporaires. Connecte-toi sur la page de KU Leuven même pour ouvrir tes cours."),
                 )
-                Button({ actions.open(Archive.LOGIN) }, Modifier.fillMaxWidth()) { Text(t("Log in to the Toledo archive", "Inloggen bij het Toledo-archief", "Se connecter aux archives de Toledo")) }
+                Button({ actions.open(Archive.LOGIN) }, Modifier.fillMaxWidth()) { Text(t("Log in to the archive", "Inloggen bij het archief", "Se connecter aux archives")) }
             }
             // The login on this computer may still be fine when only the connection failed.
             val again = { if (toledo.failed) actions.refreshToledo() else actions.open(Toledo.LOGIN) }
-            if (archive) OutlinedButton(again, Modifier.fillMaxWidth()) { Text(t("Check whether Toledo is back", "Kijken of Toledo terug is", "Vérifier si Toledo est revenu")) }
+            if (archive) OutlinedButton(again, Modifier.fillMaxWidth()) { Text(t("Check whether your courses are back", "Kijken of je vakken terug zijn", "Vérifier si tes cours sont revenus")) }
             else Button(again, Modifier.fillMaxWidth(), enabled = !toledo.loading) {
                 if (toledo.loading) CircularProgressIndicator(Modifier.padding(4.dp))
                 else Text(if (toledo.failed) t("Try again", "Opnieuw proberen", "Réessayer") else t("Log in with KU Leuven", "Inloggen met KU Leuven", "Se connecter avec KU Leuven"))
             }
-            if (toledo.down && toledo.portal == null) TextButton({ actions.open(Toledo.PORTAL_LOGIN) }, Modifier.fillMaxWidth()) { Text(t("Only show what's new, from Toledo's start page", "Enkel tonen wat er nieuw is, van de startpagina van Toledo", "Seulement les nouveautés, depuis la page d'accueil de Toledo")) }
+            if (toledo.down && toledo.portal == null) TextButton({ actions.open(Toledo.PORTAL_LOGIN) }, Modifier.fillMaxWidth()) { Text(t("Only show what's new, from the start page", "Enkel tonen wat er nieuw is, van de startpagina", "Seulement les nouveautés, depuis la page d'accueil")) }
             if (toledo.failed && !toledo.down) TextButton({ actions.open(Toledo.LOGIN) }, Modifier.fillMaxWidth()) { Text(t("Log in with KU Leuven", "Inloggen met KU Leuven", "Se connecter avec KU Leuven")) }
         }
     }
@@ -246,7 +246,7 @@ private fun CourseRow(course: Course, onClick: (() -> Unit)?) {
 private fun LazyListScope.updates(toledo: ToledoState, all: Boolean, onAll: () -> Unit, onCourse: (String) -> Unit) {
     if (toledo.portal == null) return
     val updates = toledo.updates
-    item { SectionTitle(t("What's new on Toledo", "Nieuw op Toledo", "Nouveautés sur Toledo")) }
+    item { SectionTitle(t("What's new in your courses", "Nieuw in je vakken", "Nouveautés dans tes cours")) }
     if (updates.isEmpty()) item { EmptyNote(t("No updates right now.", "Geen updates op dit moment.", "Aucune nouveauté pour le moment.")) }
     items(if (all) updates else updates.take(FIRST_UPDATES), key = { "update ${it.id}" }) { update ->
         UpdateRow(update, toledo.course(update)?.let { { onCourse(it.id) } })

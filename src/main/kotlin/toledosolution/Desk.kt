@@ -52,7 +52,7 @@ class Desk(
 
     private fun open(url: String) {
         // A login must not stay behind on a computer of others.
-        if (opensInApp(url) && model.state.value.settings.ownComputer == null) model.show(t("First say under Toledo whose computer this is", "Zeg eerst bij Toledo van wie deze computer is", "Indique d'abord sous Toledo à qui est cet ordinateur"))
+        if (opensInApp(url) && model.state.value.settings.ownComputer == null) model.show(t("First say under Courses whose computer this is", "Zeg eerst bij Vakken van wie deze computer is", "Indique d'abord sous Cours à qui est cet ordinateur"))
         else if (opensInApp(url)) web.show(url, if (url == KuLoket.EXAMS) results.telling() else results)
         else if (!opener.address(url)) model.show(t("Couldn't open that", "Kon dat niet openen", "Impossible d'ouvrir ça"))
     }
@@ -62,7 +62,7 @@ class Desk(
         exams(it)
         val count = it.orEmpty().size
         scope.launch {
-            model.show(if (count == 0) t("KU Loket has no exams for you yet", "KU Loket heeft nog geen examens voor jou", "KU Loket n'a pas encore d'examens pour toi") else t("Exams found: $count", "Examens gevonden: $count", "Examens trouvés : $count"))
+            model.show(if (count == 0) t("There are no exams for you yet", "Er zijn nog geen examens voor jou", "Il n'y a pas encore d'examens pour toi") else t("Exams found: $count", "Examens gevonden: $count", "Examens trouvés : $count"))
         }
     }, portalLogin, closed)
 

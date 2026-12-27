@@ -55,7 +55,7 @@ class Recordings(private val kept: Kept, private val folder: File, private val s
                         withContext(Dispatchers.IO) { download(url) }
                         true
                     } catch (_: TooLarge) {
-                        onStop(t("There's no more space for Toledo files. You can change that in the settings.", "Er is geen plaats meer voor Toledo-bestanden. Dat kun je aanpassen in de instellingen.", "Il n'y a plus de place pour les fichiers Toledo. Tu peux changer cela dans les réglages."))
+                        onStop(t("There's no more space for course files. You can change that in the settings.", "Er is geen plaats meer voor bestanden van je vakken. Dat kun je aanpassen in de instellingen.", "Il n'y a plus de place pour les fichiers de tes cours. Tu peux changer cela dans les réglages."))
                         return@launch
                     } catch (_: IOException) {
                         failed++
