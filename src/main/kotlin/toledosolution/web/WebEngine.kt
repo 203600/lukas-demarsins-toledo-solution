@@ -100,7 +100,7 @@ class WebEngine(
             profile++
             // The browser part lets go of its files a moment later. What is left goes when the app starts again.
             Thread {
-                repeat(20) { if (place.deleteRecursively()) return@Thread else Thread.sleep(500) }
+                repeat(20) { if (delete(place)) return@Thread else Thread.sleep(500) }
             }.apply { isDaemon = true }.start()
         }
     }
@@ -108,8 +108,11 @@ class WebEngine(
     /** Waits a little until [clear] is done, for just before the app stops. */
     fun awaitClear() {
         runCatching { starter.submit {}.get(6, TimeUnit.SECONDS) }
-        for (i in 1..15) if (folder.deleteRecursively()) return else Thread.sleep(200)
+        for (i in 1..15) if (delete(folder)) return else Thread.sleep(200)
     }
+
+    /** One at a time, because deleting the same folder twice at once fails. */
+    private fun delete(place: File) = synchronized(starter) { runCatching { place.deleteRecursively() }.getOrDefault(false) }
 
     fun open(request: PageRequest) = starter.execute {
         if (display == null) {
