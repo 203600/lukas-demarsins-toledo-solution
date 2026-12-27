@@ -1,5 +1,6 @@
 package toledosolution
 
+import toledosolution.data.Disk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -94,5 +95,12 @@ class SafetyTest {
         for (url in listOf("http://www.kuleuven.be", "https://kuleuven.be.example.org", "https://notkuleuven.be", "file:///C:/a", "javascript:alert(1)", "https://example.org/#kuleuven.be", "https://cdnapisec.kaltura.com/p/1/embedPlaykitJs/uiconf_id/1?entry_id=1_example")) assertFalse(url, opensInApp(url))
         assertTrue(loginFinished(Toledo.LOGIN, "https://ultra.edu.kuleuven.cloud/ultra/course"))
         assertFalse(loginFinished(Toledo.LOGIN, "https://idp.kuleuven.be/idp/?back=https://ultra.edu.kuleuven.cloud/ultra"))
+    }
+
+    @Test fun `an app from the Store uses the folder that other programs can read`() {
+        val name = Disk.storeName("C:\\Program Files\\WindowsApps\\Example.StudyApp_1.2.5.0_x64__abcdefgh12345\\app.exe")
+        assertEquals("Example.StudyApp_abcdefgh12345", name)
+        assertEquals(java.io.File("/local/Packages/$name/LocalState/ToledoSolution"), Disk.folder(java.io.File("/local"), name))
+        assertEquals(java.io.File("/local/ToledoSolution"), Disk.folder(java.io.File("/local"), Disk.storeName("C:\\Users\\x\\AppData\\Local\\app\\app.exe")))
     }
 }

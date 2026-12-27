@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import toledosolution.data.Disk
 import toledosolution.data.AppUpdate
 import toledosolution.data.Exam
 import toledosolution.data.PersonalItem
@@ -61,6 +62,8 @@ class AppModel(private val store: Store, private val scope: CoroutineScope) {
         mutable.update { it.copy(now = LocalDateTime.now()) }
         if (refreshed?.let { Duration.between(it, Instant.now()) < Duration.ofHours(6) } == true) return
         refreshed = Instant.now()
+        // The Store has its own updates.
+        if (Disk.storeName != null) return
         scope.launch {
             // Older versions keep working, so nothing happens when this fails.
             attempt { AppUpdate.check(App.version) }.onSuccess { update -> mutable.update { it.copy(update = update) } }

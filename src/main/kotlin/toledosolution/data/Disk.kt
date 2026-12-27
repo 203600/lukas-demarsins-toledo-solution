@@ -24,7 +24,15 @@ class Disk(val folder: File) {
     fun prefs(name: String) = prefs.getOrPut(name) { Prefs(File(files, "$name.json")) }
 
     companion object {
-        val appFolder get() = File(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(System.getProperty("user.home"), ".local/share"), "ToledoSolution")
+        /** The name that Windows gives the app when it comes from the Microsoft Store, and null otherwise. */
+        val storeName: String? by lazy { storeName(ProcessHandle.current().info().command().orElse("")) }
+
+        fun storeName(program: String) = Regex("""\\WindowsApps\\([^_\\]+)_[^\\]*_([a-z0-9]{13})\\""").find(program)?.let { "${it.groupValues[1]}_${it.groupValues[2]}" }
+
+        val appFolder get() = folder(System.getenv("LOCALAPPDATA")?.let(::File) ?: File(System.getProperty("user.home"), ".local/share"), storeName)
+
+        /** Windows hides what an app from the Store writes elsewhere, and then Word couldn't open a file from here. */
+        fun folder(local: File, storeName: String?) = File(if (storeName == null) local else File(local, "Packages/$storeName/LocalState"), "ToledoSolution")
     }
 }
 
