@@ -74,4 +74,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name Toledo-solution
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes Toledo-solution.msi Toledo-solution.msi.sha256
+      - run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber Toledo-solution.msi Toledo-solution.msi.sha256
