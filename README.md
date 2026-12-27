@@ -67,4 +67,4 @@ With Java 21: `./gradlew run` starts the app on Windows, `./gradlew test` tests 
 - `ui/` has the screens
 - `Main.kt` starts it all
 
-Never put real course files, names, student numbers, cookies or calendar links in the code, the tests, a picture or an issue. The build checks every library against `gradle/verification-metadata.xml`. After you change one, run `./gradlew --write-verification-metadata sha256 test` and look at what changed.
+Never put real course files, names, student numbers, cookies or calendar links in the code, the tests, a picture or an issue. The build checks every library against `gradle/verification-metadata.xml`. After you change one, run `./gradlew --write-verification-metadata sha256 test createDistributable` and look at what changed.
