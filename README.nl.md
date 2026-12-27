@@ -36,7 +36,7 @@ Dit is een tijdelijke oplossing, voor zolang Toledo problemen heeft.
 ## Wat de app doet
 
 - **Toledo**: je vakken, bestanden, aankondigingen, punten en deadlines, en wat er nieuw is
-- **Zonder internet**: bewaart de bestanden van je vakken op je computer. Ook video's, als je dat aanzet.
+- **Zonder internet**: bewaart de bestanden van je vakken op je computer. Ook video's, als je dat aanzet. Je kunt ook lesopnames bewaren, om in de app te bekijken.
 - **Als Toledo plat ligt**: opent het tijdelijke archief van KU Leuven, als dat er is
 - **Examens**: je rooster uit KU Loket, met hoelang je nog hebt
 - **KU Loket** met dezelfde login

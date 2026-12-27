@@ -1,5 +1,6 @@
 package toledosolution
 
+import toledosolution.ui.LocalRecordings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
@@ -194,7 +195,10 @@ fun main() {
             }
             LaunchedEffect(visible) { if (visible) window.toFront() }
             AppTheme(state.darkMode) {
-                Root(state, toledoState, desk.source, desk.actions, back, onMessageShown = model::messageShown)
+                val recordings by toledo.recordings.state.collectAsState()
+                CompositionLocalProvider(LocalRecordings provides recordings) {
+                    Root(state, toledoState, desk.source, desk.actions, back, onMessageShown = model::messageShown)
+                }
                 if (missing) AlertDialog(
                     { missing = false },
                     title = { Text(t("Windows is missing a part", "Er ontbreekt een deel van Windows", "Il manque un composant de Windows")) },

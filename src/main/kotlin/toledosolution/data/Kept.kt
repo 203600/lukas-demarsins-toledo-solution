@@ -44,9 +44,9 @@ class Kept(
     /** The file that was downloaded from [url]. */
     fun file(url: String): File? = File(files, name(url)).listFiles()?.firstOrNull { !it.name.endsWith(".part") }?.also { it.parentFile?.setLastModified(System.currentTimeMillis()) }
 
-    /** Moves a downloaded [file] here. Videos stay where they are, unless the student wants to keep them. */
-    fun keep(url: String, file: File): File {
-        if (isVideo(file.name) && !videos()) return file
+    /** Moves a downloaded [file] here. Videos stay where they are, unless the student wants to keep them, or [always]. */
+    fun keep(url: String, file: File, always: Boolean = false): File {
+        if (!always && isVideo(file.name) && !videos()) return file
         if (file.length() > largest()) return file
         val place = File(files, name(url))
         place.mkdirs()
@@ -65,6 +65,8 @@ class Kept(
         makeRoom(place)
         return target
     }
+
+    fun remove(url: String) = File(files, name(url)).deleteRecursively()
 
     /** When the file from [url] was downloaded. */
     fun fileDate(url: String): Instant? = File(files, name(url)).listFiles()?.firstOrNull { !it.name.endsWith(".part") }?.let { Instant.ofEpochMilli(it.lastModified()) }

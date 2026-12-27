@@ -1,0 +1,77 @@
+package toledosolution
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import toledosolution.data.Archive
+import toledosolution.data.ContentItem
+import toledosolution.data.ContentKind
+import toledosolution.data.Kept
+import toledosolution.data.Recordings
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+class RecordingsTest {
+    @get:Rule val folder = TemporaryFolder()
+    private val server = MockWebServer()
+    private val messages = LinkedBlockingQueue<String>()
+    private val kept by lazy { Kept(folder.root.resolve("kept"), spare = 0) }
+    private val recordings by lazy { Recordings(kept, folder.root.resolve("part"), CoroutineScope(Dispatchers.Default), server.url("/").toString().trimEnd('/')) }
+    private val urls = listOf("${Archive.PLAYER}1_first", "${Archive.PLAYER}1_second")
+
+    @Before fun start() {
+        Lang.use("en")
+        server.start()
+    }
+
+    @After fun stop() = server.shutdown()
+
+    private fun film(size: Int) = MockResponse().setHeader("Content-Type", "video/mp4").setBody(Buffer().write(ByteArray(size)))
+
+    @Test fun `saves recordings one by one, and deletes them again`() = runBlocking {
+        server.enqueue(film(300_000))
+        // The second one has no sharp version.
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(film(1000))
+        recordings.save(urls + "https://example.org/other") { messages += it }
+        assertEquals("The recordings are on your computer", messages.poll(20, TimeUnit.SECONDS))
+        assertEquals(urls.toSet(), recordings.state.value.saved)
+        // Also while the setting for videos is off.
+        assertEquals(listOf(300_000L, 1000L), urls.map { recordings.file(it)!!.length() })
+        val asked = List(3) { server.takeRequest() }
+        assertTrue(asked[0].path!!, "/entryId/1_first/" in asked[0].path!!)
+        assertTrue(asked.all { it.getHeader("Cookie") == null })
+        assertEquals(emptyList<Any>(), folder.root.resolve("part").listFiles()!!.toList())
+
+        recordings.delete(urls[0])
+        assertNull(recordings.file(urls[0]))
+        recordings.clear()
+        recordings.look(urls.map { ContentItem(it, "", "", ContentKind.LINK, it) })
+        assertEquals(setOf(urls[1]), recordings.state.value.saved)
+    }
+
+    @Test fun `half a recording doesn't stay, and one that is too large neither`() {
+        server.enqueue(film(500_000).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
+        recordings.save(urls.take(1)) { messages += it }
+        assertEquals("Couldn't save 1 recordings. Try those again later.", messages.poll(20, TimeUnit.SECONDS))
+        assertNull(recordings.file(urls[0]))
+        while (recordings.state.value.queue.isNotEmpty()) Thread.sleep(10)
+        Thread.sleep(200)
+        server.enqueue(film(10).setHeader("Content-Length", "26000000"))
+        recordings.save(urls) { messages += it }
+        assertTrue(messages.poll(20, TimeUnit.SECONDS)!!.startsWith("There's no more space"))
+        assertEquals(emptySet<String>(), recordings.state.value.saved)
+    }
+}

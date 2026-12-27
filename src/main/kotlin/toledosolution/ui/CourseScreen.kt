@@ -192,6 +192,7 @@ fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps
         )
         when (tab) {
             0 -> Loaded(course.id, path, load = { source.contents(course.id, path.lastOrNull()?.first()) }) { items ->
+                if (Archive.isRecordings(path.lastOrNull()?.first())) SaveRecordings(items, actions)
                 CourseList(items, t("This folder is empty.", "Deze map is leeg.", "Ce dossier est vide.")) { item ->
                     ContentCard(course, item, path.lastOrNull()?.first(), source, actions) { path = path + listOf(listOf(item.id, item.title)) }
                 }
@@ -245,6 +246,7 @@ private fun ContentCard(course: Course, item: ContentItem, folder: String?, sour
                     Text(item.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 }
             }
+            if (item.url != null && Archive.isRecording(item.url)) SaveRecording(item.url, actions)
             if (hasBody && (open || !expands)) TeacherContent(item.html, actions.openLink, page)
             if (open && expands) {
                 Loaded(item.id, load = { source.attachments(course.id, item.id) }) { files ->
@@ -258,6 +260,39 @@ private fun ContentCard(course: Course, item: ContentItem, folder: String?, sour
                     }
                 }
             }
+        }
+    }
+}
+
+/** Saves all recordings of the course that aren't on this computer yet. */
+@Composable
+private fun SaveRecordings(items: List<ContentItem>, actions: UiActions) {
+    val recordings = LocalRecordings.current
+    val urls = items.mapNotNull { it.url }.filter(Archive::isRecording)
+    if (urls.isEmpty()) return
+    val saved = urls.count { it in recordings.saved }
+    val waiting = urls.count { it in recordings.queue }
+    TextButton({ actions.saveRecordings(urls) }, Modifier.padding(horizontal = 8.dp), enabled = saved + waiting < urls.size) {
+        Text(
+            if (saved == urls.size) t("All recordings are on your computer", "Alle opnames staan op je computer", "Tous les enregistrements sont sur ton ordinateur")
+            else if (waiting > 0 && saved + waiting == urls.size) t("Saving recordings: $saved of ${urls.size}", "Opnames bewaren: $saved van ${urls.size}", "Enregistrements gardés : $saved sur ${urls.size}")
+            else t("Save all recordings to watch without internet", "Alle opnames bewaren om zonder internet te bekijken", "Garder tous les enregistrements pour les voir sans internet"),
+        )
+    }
+}
+
+@Composable
+private fun SaveRecording(url: String, actions: UiActions) {
+    val recordings = LocalRecordings.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        when {
+            url in recordings.saved -> {
+                Text(t("On your computer", "Op je computer", "Sur ton ordinateur"), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton({ actions.deleteRecording(url) }) { Text(t("Delete", "Verwijderen", "Supprimer")) }
+            }
+            recordings.queue.firstOrNull() == url -> Text(t("Saving: ${recordings.percent}%", "Bewaren: ${recordings.percent}%", "Enregistrement : ${recordings.percent} %"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            url in recordings.queue -> Text(t("In the queue", "In de wachtrij", "En attente"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> TextButton({ actions.saveRecordings(listOf(url)) }) { Text(t("Save to watch without internet", "Bewaren om zonder internet te bekijken", "Garder pour voir sans internet")) }
         }
     }
 }

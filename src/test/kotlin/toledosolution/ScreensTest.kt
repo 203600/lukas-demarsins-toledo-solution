@@ -30,12 +30,14 @@ import toledosolution.data.Portal
 import toledosolution.data.Course
 import toledosolution.data.Exam
 import toledosolution.data.Grade
+import toledosolution.data.RecordingsState
 import toledosolution.data.Settings
 import toledosolution.data.SiteBusy
 import toledosolution.ui.AppTheme
 import toledosolution.ui.BackSteps
 import toledosolution.ui.CourseSource
 import toledosolution.ui.Loaded
+import toledosolution.ui.LocalRecordings
 import toledosolution.ui.Page
 import toledosolution.ui.Root
 import toledosolution.ui.UiActions
@@ -75,10 +77,10 @@ class ScreensTest {
 
     @Before fun english() = Lang.use("en")
 
-    private fun screen(name: String, page: Page, state: AppState = this.state, toledo: ToledoState = this.toledo, width: Int = 1240, height: Int = 820, course: String? = null, actions: UiActions = UiActions(), steps: androidx.compose.ui.test.DesktopComposeUiTest.(BackSteps) -> Unit = {}) =
+    private fun screen(name: String, page: Page, state: AppState = this.state, toledo: ToledoState = this.toledo, width: Int = 1240, height: Int = 820, course: String? = null, actions: UiActions = UiActions(), source: CourseSource = this.source, recordings: RecordingsState = RecordingsState(), steps: androidx.compose.ui.test.DesktopComposeUiTest.(BackSteps) -> Unit = {}) =
         runDesktopComposeUiTest(width * scale, height * scale) {
             val back = BackSteps()
-            setContent { CompositionLocalProvider(LocalDensity provides Density(scale.toFloat())) { AppTheme(state.darkMode) { Root(state, toledo, source, actions, back, page, course) } } }
+            setContent { CompositionLocalProvider(LocalDensity provides Density(scale.toFloat()), LocalRecordings provides recordings) { AppTheme(state.darkMode) { Root(state, toledo, source, actions, back, page, course) } } }
             steps(back)
             waitForIdle()
             val folder = File(System.getProperty("shots")).apply { mkdirs() }
@@ -153,6 +155,31 @@ class ScreensTest {
         }
         assertEquals(listOf(Archive.LOGIN, Archive.LOGIN), opened)
         screen("down-busy", Page.TOLEDO, toledo = down.copy(archiveBusy = true)) { onNodeWithText("The archive is very busy. The app keeps trying by itself.").assertExists() }
+    }
+
+    @Test fun `saves lesson recordings`() {
+        val urls = List(4) { "${Archive.PLAYER}1_$it" }
+        val archive = object : CourseSource by source {
+            override suspend fun contents(courseId: String, folder: String?) =
+                if (folder == null) listOf(ContentItem("recordings", "Lesson recordings", "", ContentKind.FOLDER, null)) else urls.mapIndexed { i, url -> ContentItem(url, "Lecture ${i + 1}", "<p>Week ${i + 1}</p>", ContentKind.LINK, url) }
+        }
+        val course = courses[0].copy(id = "archive X0")
+        val saved = mutableListOf<List<String>>()
+        val deleted = mutableListOf<String>()
+        screen(
+            "recordings", Page.TOLEDO, toledo = ToledoState(failed = true, down = true, signedIn = false, archive = listOf(course)), course = course.id, source = archive,
+            recordings = RecordingsState(saved = setOf(urls[0]), queue = urls.subList(1, 3), percent = 40),
+            actions = UiActions(saveRecordings = { saved += it }, deleteRecording = { deleted += it }),
+        ) {
+            onNodeWithText("Lesson recordings").performClick()
+            onNodeWithText("Saving: 40%").assertExists()
+            onNodeWithText("In the queue").assertExists()
+            onNodeWithText("Delete").performClick()
+            onNodeWithText("Save to watch without internet").performClick()
+            onNodeWithText("Save all recordings to watch without internet").performClick()
+        }
+        assertEquals(listOf(urls.takeLast(1), urls), saved)
+        assertEquals(urls.take(1), deleted)
     }
 
     @Test fun `asks whose computer it is before the first login`() {

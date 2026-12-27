@@ -49,6 +49,8 @@ class PageRequest(
     /** Shown instead of the page at [url], for a video. */
     val html: String? = null,
     val title: String? = null,
+    /** A video on this computer, instead of the page at [url]. */
+    val file: File? = null,
     /** Calls [onPage] again every two seconds, for pages that change without loading again. */
     val poll: Boolean = false,
     val onClosed: () -> Unit = {},
@@ -202,7 +204,7 @@ class WebEngine(
                 override fun changing(event: LocationEvent) {
                     if (!event.top) return
                     val scheme = event.location.substringBefore(':').lowercase()
-                    if (scheme == "https" || request.html != null || event.location == "about:blank") return
+                    if (scheme == "https" || scheme == "file" && request.file != null || request.html != null || event.location == "about:blank") return
                     // Never an unencrypted page next to the login, and never a file or a program on this computer.
                     event.doit = false
                     if (request.visible && scheme in setOf("http", "mailto")) external(event.location)
@@ -237,7 +239,7 @@ class WebEngine(
             } else {
                 display.timerExec(45_000) { close() }
             }
-            if (request.html != null) browser.setText(request.html) else if (!parent) browser.url = request.url
+            if (request.html != null) browser.setText(request.html) else if (!parent) browser.url = request.file?.toURI()?.toASCIIString()?.replaceFirst("file:/", "file:///") ?: request.url
             if (request.poll) poll()
             if (host != null) watchAddress()
         }

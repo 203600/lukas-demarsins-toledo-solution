@@ -168,6 +168,18 @@ class WebEngineTest {
         Thread.sleep(6000)
         shot("video")
         assertTrue("$asked", "ultra.edu.kuleuven.cloud/film.mp4" in asked)
+        // A saved recording plays from this computer, also from a folder with odd characters.
+        val film = folder.root.resolve("Lukas' vidéo #1").apply { mkdirs() }.resolve("film.mp4")
+        javaClass.getResourceAsStream("/film.mp4")!!.use { input -> film.outputStream().use { input.copyTo(it) } }
+        var seen = false
+        again.open(PageRequest("", title = "Film", file = film, poll = true) {
+            if (!seen && (it.evaluate("var v=document.querySelector('video');return v&&v.readyState>=2?v.videoWidth:0") as? Number)?.toInt() == 160) {
+                seen = true
+                shot("saved-video")
+                events += "film"
+            }
+        })
+        assertEquals("film", next("saved video"))
         again.clear()
         again.awaitClear()
         assertNull(problems.peek())

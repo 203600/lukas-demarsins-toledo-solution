@@ -36,7 +36,7 @@ class PageResults(
  * only run on the pages below, and never on the login page.
  */
 fun WebEngine.show(url: String, results: PageResults) = open(
-    PageRequest(url, title = if (url.startsWith(Archive.PLAYER)) toledosolution.t("Lesson recording", "Lesopname", "Enregistrement du cours") else null, poll = url in setOf(Toledo.LOGIN, Toledo.PORTAL_LOGIN, Archive.LOGIN), onClosed = { results.closed(url) }) { page ->
+    PageRequest(url, title = if (url.startsWith(Archive.PLAYER)) recordingTitle() else null, poll = url in setOf(Toledo.LOGIN, Toledo.PORTAL_LOGIN, Archive.LOGIN), onClosed = { results.closed(url) }) { page ->
         if (loginFinished(url, page.address)) {
             if (signedIn(url, page)) page.close()
         } else if (url == KuLoket.EXAMS) {
@@ -45,6 +45,11 @@ fun WebEngine.show(url: String, results: PageResults) = open(
     },
 )
 
+
+/** Plays a lesson recording that the student saved, also without internet. */
+fun WebEngine.playSaved(file: java.io.File) = open(PageRequest("", title = recordingTitle(), file = file))
+
+private fun recordingTitle() = toledosolution.t("Lesson recording", "Lesopname", "Enregistrement du cours")
 
 fun WebEngine.importExams(results: PageResults) = hidden(KuLoket.EXAMS, results.exams) { page, done -> exams(page, done) }
 

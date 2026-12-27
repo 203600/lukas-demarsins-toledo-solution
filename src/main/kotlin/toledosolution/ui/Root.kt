@@ -1,5 +1,7 @@
 package toledosolution.ui
 
+import toledosolution.data.RecordingsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -76,9 +78,15 @@ class UiActions(
     val refreshToledo: () -> Unit = {},
     val logOutToledo: () -> Unit = {},
     val saveCourse: (Course) -> Unit = {},
+    /** Keeps lesson recordings on this computer, by the address of their player. */
+    val saveRecordings: (List<String>) -> Unit = {},
+    val deleteRecording: (String) -> Unit = {},
     /** How many bytes the files from Toledo take. */
     val usedSpace: suspend () -> Long = { 0 },
 )
+
+/** The lesson recordings on this computer, for the screen of a course. */
+val LocalRecordings = compositionLocalOf { RecordingsState() }
 
 /** Goes back one step. Esc, Alt+Left and the back button of a mouse do this too. */
 class BackSteps {

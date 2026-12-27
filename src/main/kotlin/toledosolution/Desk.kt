@@ -2,6 +2,8 @@ package toledosolution
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import toledosolution.data.Archive
 import toledosolution.data.Course
@@ -20,6 +22,7 @@ import toledosolution.web.importExams
 import toledosolution.web.importPortal
 import toledosolution.web.opensInApp
 import toledosolution.web.play
+import toledosolution.web.playSaved
 import toledosolution.web.show
 
 /** Does what the screens ask for: opening pages, files and videos, and handing on what the pages answer. */
@@ -83,6 +86,13 @@ class Desk(
         }
     }
 
+    private fun playRecording(url: String) {
+        scope.launch {
+            val file = withContext(Dispatchers.IO) { toledo.recordings.file(url) }
+            if (file != null) web.playSaved(file) else open(url)
+        }
+    }
+
     private suspend fun play(url: String, name: String) {
         try {
             web.play(name, toledo.api.stream(url)) { scope.launch { download(url, name, whole = true) } }
@@ -103,7 +113,8 @@ class Desk(
     val actions = UiActions(
         open = ::open,
         openLink = { url ->
-            if (isToledoFile(url)) download(url, null)
+            if (Archive.isRecording(url)) playRecording(url)
+            else if (isToledoFile(url)) download(url, null)
             else if (listOf("https://", "http://", "mailto:").any { url.startsWith(it, ignoreCase = true) }) open(url)
         },
         openFile = { course, content, file -> download(if (Archive.has(course)) file.id else toledo.api.attachmentUrl(course, content, file.id), file.name) },
@@ -122,12 +133,14 @@ class Desk(
         refreshToledo = toledo::refresh,
         logOutToledo = toledo::logOut,
         saveCourse = { course -> toledo.save(course) { model.show(it) } },
+        saveRecordings = { urls -> toledo.recordings.save(urls) { model.show(it) } },
+        deleteRecording = { url -> scope.launch { toledo.recordings.delete(url) } },
         usedSpace = toledo::usedSpace,
     )
 
     val source = object : CourseSource {
         override suspend fun contents(courseId: String, folder: String?) =
-            if (Archive.has(courseId)) toledo.archive.contents(courseId, folder) else toledo.read { contents(courseId, folder) }
+            if (Archive.has(courseId)) toledo.archive.contents(courseId, folder).also { toledo.recordings.look(it) } else toledo.read { contents(courseId, folder) }
         override suspend fun attachments(courseId: String, contentId: String) =
             if (Archive.has(courseId)) toledo.archive.attachments(courseId, contentId) else toledo.read { attachments(courseId, contentId) }
         override suspend fun announcements(course: Course) = toledo.read { announcements(course) }

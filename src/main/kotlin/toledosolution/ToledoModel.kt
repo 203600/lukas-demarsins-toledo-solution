@@ -7,6 +7,7 @@ import toledosolution.data.Course
 import toledosolution.data.Disk
 import toledosolution.data.NotSignedIn
 import toledosolution.data.Portal
+import toledosolution.data.Recordings
 import toledosolution.data.Store
 import toledosolution.data.Toledo
 import toledosolution.data.ToledoRefused
@@ -95,6 +96,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
     private val kept = ToledoSaver.kept(disk)
     val api = Toledo(logins::cookies, kept = kept)
     val archive = Archive(logins::cookies, kept)
+    val recordings = Recordings(kept, File(folder, "recordings"), scope)
     private val saved = Toledo({ null }, kept = kept, offline = true)
 
     private val mutable = MutableStateFlow(ToledoState())
@@ -328,6 +330,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
         logins.clear()
         prefs.clear()
         saving?.cancel()
+        recordings.clear()
         waitingForArchive?.cancel()
         stopSaving()
         folder.deleteRecursively()

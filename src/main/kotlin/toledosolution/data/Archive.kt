@@ -152,6 +152,10 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
         /** KU Leuven's player for recordings, the same one that the archive shows on its own page. */
         const val PLAYER = "https://cdnapisec.kaltura.com/p/2375821/embedPlaykitJs/uiconf_id/50977782?iframeembed=true&entry_id="
 
+        fun isRecording(url: String) = url.startsWith(PLAYER)
+
+        fun isRecordings(folder: String?) = folder == RECORDINGS
+
         /** The links of the recordings go to a site that doesn't exist. The archive's page only uses the number of the video. */
         private fun recordingUrl(link: Element): String {
             val href = link.attr("href")
