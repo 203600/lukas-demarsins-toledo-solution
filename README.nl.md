@@ -1,4 +1,4 @@
-# Lukas Demarsin's solution
+# Lukas Demarsin's Toledo solution
 
 [English](README.md)
 
@@ -17,7 +17,7 @@ Je hebt Windows 10 of 11 nodig. Je hoeft geen beheerder te zijn. De groene knop 
 2. **Open het bestand.** Dubbelklik in Downloads op **Toledo-solution.msi**.
    - *Zegt Windows "Uw pc is beschermd door Windows"?* Klik op **Meer informatie** en dan op **Toch uitvoeren**. Windows toont dit omdat de app geen betaald certificaat heeft dat zegt wie hem gemaakt heeft. Doe dit enkel met het bestand van deze pagina.
 3. **Doorloop de installatie.** Ze is in het Engels. Laat de map zoals ze is en klik op **Next** tot je **Install** ziet. Klik daarop en dan op **Finish**.
-4. **Start de app.** Dubbelklik op je bureaublad op **Lukas Demarsin's solution**. De app staat ook in het menu Start.
+4. **Start de app.** Dubbelklik op je bureaublad op **Lukas Demarsin's Toledo solution**. De app staat ook in het menu Start.
 5. **Zeg wie de computer gebruikt.** Kies **Alleen ik gebruik hem** of **Anderen gebruiken hem ook**. Op een gedeelde computer wordt alles gewist als je de app sluit.
 6. **Log in.** Klik op **Inloggen met KU Leuven**. Kijk na of er bovenaan `https://idp.kuleuven.be` staat voor je je wachtwoord typt.
 
