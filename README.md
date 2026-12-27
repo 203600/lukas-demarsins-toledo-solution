@@ -1,4 +1,4 @@
-# Lukas Demarsin's Toledo solution
+# Lukas Demarsin's solution
 
 [Nederlands](README.nl.md)
 
@@ -17,7 +17,7 @@ You need Windows 10 or 11. You don't need to be an administrator, and you don't 
 2. **Open the file.** Double-click **Toledo-solution.msi** in Downloads.
    - *Does Windows say "Windows protected your PC"?* Click **More info**, then **Run anyway**. Windows shows this because the app has no paid certificate that says who made it. Only do this with the file from this page.
 3. **Click through the installer.** Leave the folder as it is and click **Next** until you see **Install**. Click that, and then **Finish**.
-4. **Start the app.** Double-click **Lukas Demarsin's Toledo solution** on your desktop. It's in the Start menu too.
+4. **Start the app.** Double-click **Lukas Demarsin's solution** on your desktop. It's in the Start menu too.
 5. **Say who uses the computer.** Choose **Only I use it** or **Others use it too**. On a shared computer, everything is erased when you close the app.
 6. **Log in.** Click **Log in with KU Leuven**. Check that it says `https://idp.kuleuven.be` at the top before you type your password.
 

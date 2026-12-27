@@ -44,9 +44,9 @@ if ($LASTEXITCODE) { throw "makeappx stopped with $LASTEXITCODE" }
 if (-not $env:CI) { return }
 $test = 'build/store-test.msix'
 Copy-Item $package $test -Force
-$certificate = New-SelfSignedCertificate -Type Custom -Subject $store.identityPublisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
-Export-Certificate $certificate -FilePath build/store-test.cer | Out-Null
-Import-Certificate build/store-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+$certificate = New-SelfSignedCertificate -Type Custom -FriendlyName test -Subject $store.identityPublisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
+Export-Certificate -Cert $certificate -FilePath build/store-test.cer | Out-Null
+Import-Certificate -FilePath build/store-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 & "$($kit.DirectoryName)\signtool.exe" sign /fd SHA256 /sha1 $certificate.Thumbprint $test
 if ($LASTEXITCODE) { throw "signtool stopped with $LASTEXITCODE" }
 Get-Process | Where-Object Name -eq $name | Stop-Process -Force

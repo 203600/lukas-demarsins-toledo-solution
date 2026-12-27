@@ -2,10 +2,28 @@
 $ErrorActionPreference = 'Stop'
 $name = (Select-String -Path gradle.properties -Pattern '^appName=(.+)$').Matches[0].Groups[1].Value
 $msi = (Get-ChildItem build/compose/binaries/main/msi/*.msi)[0].FullName
+# The version that students have now, to see that the new one replaces it, also after a change of the name.
+$version = (Select-String -Path gradle.properties -Pattern '^appVersion=(.+)$').Matches[0].Groups[1].Value
+$releases = 'https://github.com/203600/lukas-demarsins-toledo-solution/releases'
+curl.exe -sSfL -o build/latest.msi "$releases/latest/download/Toledo-solution.msi"
+if ($LASTEXITCODE) { throw 'The latest release does not download' }
+$latest = (New-Object -ComObject WindowsInstaller.Installer).OpenDatabase("$PWD\build\latest.msi", 0)
+$view = $latest.OpenView("SELECT Value FROM Property WHERE Property='ProductVersion'")
+$view.Execute()
+$old = $view.Fetch().StringData(1)
+$view.Close()
+$latest = $view = $null
+if ([version]$old -lt [version]$version) {
+    $first = Start-Process msiexec -ArgumentList "/i `"$PWD\build\latest.msi`" /qn" -Wait -PassThru
+    if ($first.ExitCode -ne 0) { throw "The installer of $old stopped with $($first.ExitCode)" }
+    "Installed first: $old"
+}
 $install = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v build/install.log" -Wait -PassThru
 if ($install.ExitCode -ne 0) { Get-Content build/install.log -Tail 60; throw "The installer stopped with $($install.ExitCode)" }
 $exe = Get-ChildItem $env:LOCALAPPDATA, $env:ProgramFiles -Recurse -Filter "$name.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $exe) { throw 'The app is not where it should be' }
+$apps = @(Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Where-Object DisplayName -like "Lukas Demarsin*")
+if ($apps.Count -ne 1 -or $apps[0].DisplayName -ne $name) { throw "Windows has these apps: $($apps.DisplayName -join ', ')" }
 "Installed: $($exe.FullName), $([math]::Round((Get-Item $msi).Length / 1MB)) MB installer"
 $app = Start-Process $exe.FullName -PassThru
 Start-Sleep 20
