@@ -5,13 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -21,14 +25,18 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowExceptionHandler
+import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.window.rememberWindowState
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,12 +60,14 @@ import java.io.RandomAccessFile
 import java.nio.channels.FileLock
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
+import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /** Where Microsoft offers the browser part for a Windows that doesn't have it. */
 private const val WEBVIEW2 = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 
+@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     // KU Leuven can see which app this is.
     System.setProperty("http.agent", "ToledoSolution/${App.version}")
@@ -71,16 +81,17 @@ fun main() {
     }
     val wipe = Wipe(folder)
     wipe.run()
+    Thread.setDefaultUncaughtExceptionHandler { _, e -> Errors.note(e) }
     val disk = Disk(folder)
     Kept.public = Kept(File(disk.cache, "public"))
     val store = Store(disk)
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Errors.note(e) })
     val opener = Opener(File(disk.cache, "opened"))
     val jar = CookieJar(File(disk.files, "logins"), WindowsVault) { store.settings.ownComputer == true }
     var missing by mutableStateOf(false)
     val web = WebEngine(
         disk.web, jar, icon = { App::class.java.getResourceAsStream("/icon.png") },
-        external = { opener.address(it) }, onMissing = { missing = true },
+        external = { opener.address(it) }, onMissing = { Errors.note(it); missing = true },
     )
     val model = AppModel(store, scope)
     val toledo = ToledoModel(disk, web, scope)
@@ -131,7 +142,28 @@ fun main() {
                 Item(t("Quit", "Afsluiten", "Quitter"), onClick = ::quit)
             },
         )
-        Window(
+        val windowState = rememberWindowState(size = DpSize(1240.dp, 820.dp), position = WindowPosition(Alignment.Center))
+        // An error in one screen must not close the app. The window starts again at its first screen instead.
+        var starts by remember { mutableIntStateOf(0) }
+        val failures = remember { ArrayDeque<Long>() }
+        val handlers = remember {
+            WindowExceptionHandlerFactory { window ->
+                WindowExceptionHandler { e ->
+                    Errors.note(e)
+                    SwingUtilities.invokeLater {
+                        val now = System.currentTimeMillis()
+                        failures.removeAll { it < now - 60_000 }
+                        failures += now
+                        // The first screen fails too.
+                        if (failures.size > 3) exitProcess(1)
+                        window.isVisible = false
+                        starts++
+                        model.show(t("Something went wrong, so the app went back to the start", "Er ging iets mis, dus de app begint opnieuw bij het begin", "Une erreur s'est produite, l'appli est revenue au début"))
+                    }
+                }
+            }
+        }
+        CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides handlers) { key(starts) { Window(
             onCloseRequest = {
                 if (state.settings.background && isTraySupported) {
                     visible = false
@@ -144,7 +176,7 @@ fun main() {
                     thread { quit() }
                 }
             },
-            state = rememberWindowState(size = DpSize(1240.dp, 820.dp), position = WindowPosition(Alignment.Center)),
+            state = windowState,
             visible = visible, title = App.name, icon = icon,
             onKeyEvent = {
                 if (it.type != KeyEventType.KeyDown) false
@@ -178,7 +210,7 @@ fun main() {
                     dismissButton = { TextButton({ missing = false }) { Text(t("Close", "Sluiten", "Fermer")) } },
                 )
             }
-        }
+        } } }
     }
 }
 

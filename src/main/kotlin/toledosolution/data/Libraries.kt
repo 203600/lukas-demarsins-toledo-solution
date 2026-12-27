@@ -64,9 +64,9 @@ object Libraries {
         Known("gbib", 11, "Maurits Sabbe", "Maurits Sabbe", "Maurits Sabbe"),
     )
 
-    suspend fun load(today: LocalDate = LocalDate.now()): List<Library> = withContext(Dispatchers.IO) {
+    suspend fun load(today: LocalDate = LocalDate.now(), feed: String = FEED): List<Library> = withContext(Dispatchers.IO) {
         try {
-            val json = Jsoup.connect(FEED).ignoreContentType(true).timeout(15_000).execute().body()
+            val json = Jsoup.connect(feed).ignoreContentType(true).timeout(15_000).execute().body()
             Kept.public?.keep(FEED, json)
             parse(json, today)
         } catch (e: IOException) {

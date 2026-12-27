@@ -24,7 +24,11 @@ class Background(
     suspend fun run() {
         while (true) {
             model.tick()
-            remind(store, model.state.value, toledo.state.value.calendar.ifEmpty { store.deadlines }, LocalDateTime.now(), notify)
+            try {
+                remind(store, model.state.value, toledo.state.value.calendar.ifEmpty { store.deadlines }, LocalDateTime.now(), notify)
+            } catch (e: Exception) {
+                Errors.note(e)
+            }
             if (Duration.between(checked, Instant.now()) >= Duration.ofHours(1)) {
                 checked = Instant.now()
                 toledo.saveAll()

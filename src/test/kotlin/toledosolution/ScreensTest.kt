@@ -87,6 +87,10 @@ class ScreensTest {
             ImageIO.write(onAllNodes(isRoot()).onFirst().captureToImage().toAwtImage(), "png", File(folder, "$name.png"))
         }
 
+    @Test fun `the archive while Toledo is down`() = screen(
+        "archive", Page.TOLEDO, toledo = ToledoState(failed = true, down = true, signedIn = false, archive = courses.map { it.copy(id = "archive ${it.id}") }),
+    ) { onNodeWithText("Toledo itself isn't back yet.").assertExists() }
+
     @Test fun `asks whose computer it is before the first login`() {
         var own: Boolean? = null
         screen("start", Page.TOLEDO, AppState(now = now), ToledoState(), actions = UiActions(setOwnComputer = { own = it })) {

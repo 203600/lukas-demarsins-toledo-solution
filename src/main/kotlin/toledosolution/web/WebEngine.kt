@@ -21,6 +21,7 @@ import org.eclipse.swt.widgets.Composite
 import org.eclipse.swt.widgets.Display
 import org.eclipse.swt.widgets.Label
 import org.eclipse.swt.widgets.Shell
+import toledosolution.Errors
 import toledosolution.Logins
 import toledosolution.t
 import java.io.File
@@ -69,6 +70,26 @@ class WebEngine(
     @Volatile private var display: Display? = null
     private var profile = 0
 
+    /**
+     * How many calls to the browser part are waiting for their answer. Other events go on in the meantime, but
+     * closing a page then would crash the whole app. Only the thread of the pages uses this.
+     */
+    private var busy = 0
+
+    private inline fun <T> waiting(call: () -> T): T {
+        busy++
+        try {
+            return call()
+        } finally {
+            busy--
+        }
+    }
+
+    /** Runs [end] once no call is waiting. */
+    private fun whenQuiet(display: Display, end: () -> Unit) {
+        display.timerExec(20) { if (busy > 0) whenQuiet(display, end) else end() }
+    }
+
     init {
         // A Windows account must not log in to anything by itself, because someone else could be using this computer.
         System.setProperty("org.eclipse.swt.browser.Edge.allowSingleSignOnUsingOSPrimaryAccount", "false")
@@ -91,8 +112,10 @@ class WebEngine(
             val done = CountDownLatch(1)
             runCatching {
                 old.asyncExec {
-                    old.dispose()
-                    done.countDown()
+                    whenQuiet(old) {
+                        old.dispose()
+                        done.countDown()
+                    }
                 }
             }
             done.await(5, TimeUnit.SECONDS)
@@ -145,9 +168,9 @@ class WebEngine(
         while (!display.isDisposed) {
             try {
                 if (!display.readAndDispatch()) display.sleep()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 // One page that fails must not close the others.
-                System.err.println("Web page: ${e.javaClass.simpleName}")
+                Errors.note(e)
             }
         }
     }
@@ -157,6 +180,7 @@ class WebEngine(
         private val host: Label?
         val browser: Browser
         private var closed = false
+        private var closing = false
         private var loaded = false
 
         init {
@@ -173,7 +197,7 @@ class WebEngine(
                 shell.background = Color(0, 0, 0)
             }
             val place = Composite(shell, SWT.NONE).apply { layout = FillLayout(); layoutData = GridData(SWT.FILL, SWT.FILL, true, true, 4, 1) }
-            browser = Browser(place, SWT.EDGE)
+            browser = waiting { Browser(place, SWT.EDGE) }
             browser.addLocationListener(object : LocationAdapter() {
                 override fun changing(event: LocationEvent) {
                     if (!event.top) return
@@ -199,8 +223,10 @@ class WebEngine(
                     request.onClosed()
                 }
             }
-            // The student can have logged in or out on the page.
-            shell.addListener(SWT.Close) { readCookies() }
+            shell.addListener(SWT.Close) {
+                it.doit = false
+                close()
+            }
             if (request.visible) {
                 val area = display.primaryMonitor.clientArea
                 val width = minOf(1100, area.width - 40)
@@ -224,7 +250,7 @@ class WebEngine(
 
         /** Students can always see whose page they log in on. This asks again and again, because not every change of page gives an event. */
         private fun watchAddress() {
-            if (host == null || closed || shell.isDisposed) return
+            if (host == null || closing || shell.isDisposed) return
             val name = runCatching { URI(browser.url.substringBefore('?').substringBefore('#')).host }.getOrNull()
             val text = if (name == null) "" else "https://$name"
             if (host.text != text) host.text = text
@@ -232,16 +258,18 @@ class WebEngine(
         }
 
         private fun pageChanged() {
-            if (closed || shell.isDisposed) return
+            if (closing || shell.isDisposed) return
             loaded = true
-            readCookies()
-            request.onPage(this)
+            waiting {
+                readCookies()
+                request.onPage(this)
+            }
         }
 
         private fun poll() {
             display.timerExec(2000) {
-                if (closed || shell.isDisposed) return@timerExec
-                if (loaded) {
+                if (closing || shell.isDisposed) return@timerExec
+                if (loaded && busy == 0) {
                     readCookies()
                     request.onPage(this)
                 }
@@ -250,23 +278,26 @@ class WebEngine(
         }
 
         private fun readCookies() {
-            val now = runCatching { NativeCookies.read() }.getOrNull() ?: return
+            val now = runCatching { waiting { NativeCookies.read() } }.getOrNull() ?: return
             // Not after a logout in the meantime.
             synchronized(jar) { if (this@WebEngine.display === display) jar.replaceAll(now) }
         }
 
         override val address: String get() = if (shell.isDisposed) "" else browser.url
 
-        override fun evaluate(script: String): Any? = if (shell.isDisposed) null else runCatching { browser.evaluate(script) }.getOrNull()
+        override fun evaluate(script: String): Any? = if (closing || shell.isDisposed) null else runCatching { waiting { browser.evaluate(script) } }.getOrNull()
 
         override fun load(url: String) {
-            if (!shell.isDisposed) browser.url = url
+            if (!closing && !shell.isDisposed) browser.url = url
         }
 
         override fun close() {
-            if (shell.isDisposed) return
+            if (closing || shell.isDisposed) return
+            // The student can have logged in or out on the page.
             readCookies()
-            shell.dispose()
+            closing = true
+            shell.isVisible = false
+            whenQuiet(display) { shell.dispose() }
         }
     }
 }

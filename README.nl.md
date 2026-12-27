@@ -44,6 +44,8 @@ Je hoeft geen beheerder te zijn. Voor een nieuwe versie installeer je het nieuwe
 
 **Wat op je computer blijft.** Alles staat in `%LOCALAPPDATA%\ToledoSolution`. Bewaarde bestanden, punten en aankondigingen zijn daar niet versleuteld, dus wie je Windows-account kan gebruiken, kan ze openen. Vergrendel je scherm en laat anderen je account niet gebruiken.
 
+**Als er iets misgaat.** De app noteert het soort fout en de plaats in de code in `errors.txt` in die map, zonder je gegevens. Ze stuurt dat naar niemand. Je kunt het toevoegen als je een probleem meldt.
+
 **Een gedeelde computer.** Kies **Anderen gebruiken hem ook**. Als je de app sluit, wist hij je login en alles wat hij bewaarde. Valt de computer uit terwijl de app open is, dan wist hij dat zodra de app opnieuw start. Bestanden die je zelf ergens anders bewaarde, zoals in Downloads, blijven staan.
 
 **Bestanden van Toledo.** Ze krijgen hetzelfde merkteken als bestanden van het internet, zodat Word ze beveiligd opent. De app start nooit programma's of scripts uit een vak. Hij toont enkel waar ze staan.

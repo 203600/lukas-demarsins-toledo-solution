@@ -83,7 +83,7 @@ class Archive(private val cookies: (String) -> String?, private val kept: Kept, 
             val code = row.selectFirst(".portal-course-id")?.text() ?: return@mapNotNull null
             // Communities have a K where courses have a B.
             Course(ID + code, row.selectFirst(".portal-course-name a")?.text() ?: return@mapNotNull null, code, community = code.split('-').contains("K"), lastOpened = null)
-        }.sortedBy { it.community }
+        }.distinctBy { it.id }.sortedBy { it.community }
 
         private fun Element.sections() = select("> details.portal-section, > li > details.portal-section")
         /** The folder or item at the place [id], starting from the top of the course. */

@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import toledosolution.Errors
 import toledosolution.data.Announcement
 import toledosolution.data.Archive
 import toledosolution.data.Attachment
@@ -60,6 +61,7 @@ import toledosolution.data.NotSignedIn
 import toledosolution.data.SiteBusy
 import toledosolution.data.Toledo
 import toledosolution.t
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 
 /** Where a course screen gets its data. Tests replace it with fixed answers. */
@@ -81,7 +83,8 @@ fun <T> Loaded(vararg keys: Any?, load: suspend () -> T, content: @Composable (T
             Result.success(load())
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            if (e !is IOException) Errors.note(e)
             Result.failure(e)
         }
     }

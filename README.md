@@ -46,6 +46,8 @@ To check that your download is the same file as on this page, run `Get-FileHash 
 
 **What stays on your computer.** Everything is in `%LOCALAPPDATA%\ToledoSolution`. Saved files, grades and announcements are not encrypted there, so anyone who can use your Windows account can open them. Lock your screen, and don't let others use your account.
 
+**When something goes wrong.** The app notes the kind of error and the place in its code in `errors.txt` in that folder, without your data. It sends it to nobody. You can add it when you report a problem.
+
 **A shared computer.** Choose **Others use it too**. When you close the app, it erases your login and everything it saved. If the computer stops while the app is open, it erases that the next time the app starts. Files that you saved somewhere else yourself, such as in Downloads, stay.
 
 **Files from Toledo.** They get the same mark as files from the internet, so Word opens them protected. The app never starts programs or scripts that are in a course. It only shows you where they are.

@@ -7,6 +7,9 @@ plugins {
 }
 
 val appName = providers.gradleProperty("appName").get()
+// The parts of Java that go into the installer, next to the ones that Compose always adds.
+// jdk.localedata has the Dutch and French names of days and months. jsoup needs java.net.http.
+val javaParts = listOf("java.instrument", "java.management", "java.naming", "java.net.http", "jdk.localedata", "jdk.unsupported")
 val appVersion = providers.gradleProperty("appVersion").get()
 
 kotlin { jvmToolchain(21) }
@@ -45,6 +48,8 @@ dependencies {
 tasks.test {
     // Where the tests leave their pictures of the screens.
     systemProperty("shots", layout.buildDirectory.dir("shots").get().asFile.path)
+    // Only what the installed app has too, so that a missing part shows up here.
+    jvmArgs("--limit-modules", (listOf("java.base", "java.desktop", "java.logging", "jdk.crypto.ec") + javaParts).joinToString(","))
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
@@ -59,8 +64,7 @@ compose.desktop {
             packageVersion = appVersion
             description = appName
             vendor = appName
-            // jdk.localedata has the Dutch and French names of days and months.
-            modules("java.instrument", "java.management", "java.naming", "jdk.localedata", "jdk.unsupported")
+            modules(*javaParts.toTypedArray())
             windows {
                 iconFile.set(file("src/main/packaging/icon.ico"))
                 menu = true

@@ -81,7 +81,9 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
                     else if (toledo.known) IconButton(actions.refreshToledo) { Icon(Icons.Rounded.Refresh, t("Refresh", "Vernieuwen", "Actualiser")) }
                 }
             }
-            if (!toledo.signedIn && !(toledo.loading && toledo.known)) item { state.settings.ownComputer?.let { LoginCard(toledo, it, actions) } ?: ComputerCard(actions) }
+            // With the archive below, a small line is enough.
+            val archived = toledo.archived.isNotEmpty() && (toledo.failed || toledo.loading)
+            if (!toledo.signedIn && !archived && !(toledo.loading && toledo.known)) item { state.settings.ownComputer?.let { LoginCard(toledo, it, actions) } ?: ComputerCard(actions) }
             if (state.settings.ownComputer != null) item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ToledoTile("Mail", Icons.Rounded.Mail, Modifier.weight(1f), toledo.portal?.unreadMail ?: 0) { actions.open(Links.MAIL) }
@@ -90,6 +92,7 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
             }
             if (toledo.archived.isNotEmpty()) {
                 item { SectionTitle(t("Toledo archive", "Toledo-archief", "Archives de Toledo")) }
+                if (archived) item { ToledoDown(toledo, actions) }
                 item { EmptyNote(t("The files and lesson recordings of your courses. KU Leuven offers these while Toledo is down, and asks to only open what you need now. Files can be up to 4 weeks old.", "De bestanden en lesopnames van je vakken. KU Leuven biedt ze aan zolang Toledo plat ligt, en vraagt om enkel te openen wat je nu nodig hebt. Bestanden kunnen tot 4 weken oud zijn.", "Les fichiers et enregistrements de tes cours. KU Leuven les propose tant que Toledo est en panne, et demande de n'ouvrir que ce qu'il te faut maintenant. Les fichiers peuvent dater de 4 semaines.")) }
                 items(toledo.archived, key = { it.id }) { CourseRow(it) { onCourse(it.id) } }
                 item { TextButton({ actions.open(Archive.LOGIN) }) { Text(t("Log in to the archive again", "Log opnieuw in bij het archief", "Se reconnecter aux archives")) } }
@@ -136,6 +139,18 @@ fun keptText(at: Instant?): String {
     val day = at?.day()
     return if (day == null) t("What you opened before is still here.", "Wat je eerder opende, staat hier nog.", "Ce que tu as déjà ouvert est encore ici.")
     else t("What you opened before is still here, as it was on $day.", "Wat je eerder opende, staat hier nog, zoals het was op $day.", "Ce que tu as déjà ouvert est encore ici, tel que le $day.")
+}
+
+/** Toledo itself doesn't answer, but the archive does. */
+@Composable
+private fun ToledoDown(toledo: ToledoState, actions: UiActions) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            if (toledo.loading) t("Checking whether Toledo is back…", "Kijken of Toledo terug is…", "Vérification de Toledo…") else t("Toledo itself isn't back yet.", "Toledo zelf werkt nog niet.", "Toledo ne fonctionne pas encore."),
+            Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(actions.refreshToledo, enabled = !toledo.loading) { Text(t("Try again", "Opnieuw proberen", "Réessayer")) }
+    }
 }
 
 @Composable

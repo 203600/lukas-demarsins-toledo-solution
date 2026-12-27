@@ -89,7 +89,7 @@ class Toledo(
                 community = course.optBoolean("organization"),
                 lastOpened = membership.time("lastAccessed"),
             )
-        }.sortedByDescending { it.lastOpened ?: Instant.EPOCH }
+        }.distinctBy { it.id }.sortedByDescending { it.lastOpened ?: Instant.EPOCH }
 
     suspend fun announcements(course: Course, limit: Int = 50): List<Announcement> =
         get("$api/v1/courses/${course.id}/announcements?limit=$limit").results().map {
