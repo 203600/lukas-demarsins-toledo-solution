@@ -3,7 +3,7 @@ package toledosolution.web
 import org.eclipse.swt.SWT
 import org.eclipse.swt.browser.Browser
 import org.eclipse.swt.browser.LocationEvent
-import org.eclipse.swt.browser.LocationListener
+import org.eclipse.swt.browser.LocationAdapter
 import org.eclipse.swt.browser.ProgressAdapter
 import org.eclipse.swt.browser.ProgressEvent
 import org.eclipse.swt.graphics.Color
@@ -171,7 +171,7 @@ class WebEngine(
             }
             val place = Composite(shell, SWT.NONE).apply { layout = FillLayout(); layoutData = GridData(SWT.FILL, SWT.FILL, true, true, 4, 1) }
             browser = Browser(place, SWT.EDGE)
-            browser.addLocationListener(object : LocationListener {
+            browser.addLocationListener(object : LocationAdapter() {
                 override fun changing(event: LocationEvent) {
                     if (!event.top) return
                     val scheme = event.location.substringBefore(':').lowercase()
@@ -179,10 +179,6 @@ class WebEngine(
                     // Never an unencrypted page next to the login, and never a file or a program on this computer.
                     event.doit = false
                     if (request.visible && scheme in setOf("http", "mailto")) external(event.location)
-                }
-
-                override fun changed(event: LocationEvent) {
-                    if (event.top) showAddress(event.location)
                 }
             })
             browser.addProgressListener(object : ProgressAdapter() {
@@ -214,6 +210,7 @@ class WebEngine(
             }
             if (request.html != null) browser.setText(request.html) else if (!parent) browser.url = request.url
             if (request.poll) poll()
+            if (host != null) watchAddress()
         }
 
         private fun button(text: String, tip: String, click: () -> Unit) = Button(shell, SWT.PUSH or SWT.FLAT).apply {
@@ -222,11 +219,13 @@ class WebEngine(
             addListener(SWT.Selection) { click() }
         }
 
-        /** Students can always see whose page they log in on. */
-        private fun showAddress(address: String) {
-            if (host == null || address == "about:blank") return
-            host.text = runCatching { "https://" + URI(address.substringBefore('?').substringBefore('#')).host }.getOrDefault("")
-            shell.layout()
+        /** Students can always see whose page they log in on. This asks again and again, because not every change of page gives an event. */
+        private fun watchAddress() {
+            if (host == null || closed || shell.isDisposed) return
+            val name = runCatching { URI(browser.url.substringBefore('?').substringBefore('#')).host }.getOrNull()
+            val text = if (name == null) "" else "https://$name"
+            if (host.text != text) host.text = text
+            display.timerExec(300) { watchAddress() }
         }
 
         private fun pageChanged() {

@@ -6,6 +6,11 @@ on:
     paths-ignore: ["**.md"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      pictures:
+        description: Also put small pictures of the windows in the log
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -55,6 +60,9 @@ jobs:
           path: |
             build/shots/
             build/reports/tests/
+      - name: Pictures in the log
+        if: always() && inputs.pictures
+        run: ./.github/print-pictures.ps1
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: windows

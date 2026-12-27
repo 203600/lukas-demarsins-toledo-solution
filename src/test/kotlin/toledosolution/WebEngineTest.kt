@@ -1,5 +1,6 @@
 package toledosolution
 
+import okhttp3.Protocol
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -64,6 +65,8 @@ class WebEngineTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request.getHeader("Host").orEmpty(), request.path!!, request.getHeader("Cookie").orEmpty())
         }
+        // Newer versions leave out the Host header.
+        server.protocols = listOf(Protocol.HTTP_1_1)
         server.start()
         System.setProperty("org.eclipse.swt.browser.EdgeArgs", "--ignore-certificate-errors --no-proxy-server --host-resolver-rules=\"MAP * 127.0.0.1:${server.port}\"")
     }
