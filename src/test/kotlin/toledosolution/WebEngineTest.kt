@@ -18,7 +18,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlinx.coroutines.runBlocking
 import toledosolution.data.KuLoket
+import toledosolution.data.Lessons
 import toledosolution.data.Opener
 import toledosolution.data.Toledo
 import toledosolution.data.VideoStream
@@ -30,6 +32,7 @@ import toledosolution.web.WindowsVault
 import toledosolution.web.importExams
 import toledosolution.web.importPortal
 import toledosolution.web.play
+import toledosolution.web.readRecordings
 import toledosolution.web.show
 import java.awt.Rectangle
 import java.awt.Robot
@@ -96,6 +99,8 @@ class WebEngineTest {
             path == "/film.mp4" -> MockResponse().setHeader("Content-Type", "video/mp4").setBody("not a film")
             path == "/leave" -> page("<script>location='http://example.org/plain'</script>")
             path == "/window" -> page("<h1>First</h1><script>window.open('https://www.kuleuven.be/second')</script>")
+            "/launchPlacement?" in path -> if (toledo) page("<form method=post action='https://${Lessons.HOST}/hosted/index/course-gallery'></form><script>document.forms[0].submit()</script>") else to("https://idp.kuleuven.be/idp/login")
+            path == "/hosted/index/course-gallery" -> page("<ul></ul><script>setTimeout(function(){document.querySelector('ul').innerHTML='<li><a href=\"/media/t/1_example0\">Lesson 1</a></li><li><a href=\"/media/Lesson/0_example1/9\">Lesson 2</a></li>'},1500)</script>")
             else -> page("<h1>$host$path</h1>")
         }
     }
@@ -164,6 +169,8 @@ class WebEngineTest {
         again.show(Toledo.LOGIN, results)
         assertEquals("closed ${Toledo.LOGIN}", next("login"))
         assertFalse("$asked", asked.any { it.startsWith("idp.") })
+        val list = runBlocking { again.readRecordings(Lessons.list("_1_1")) }
+        assertEquals("$asked", listOf("Lesson 1", "Lesson 2"), Lessons.recordings(list!!)!!.map { it.title })
         again.play("Lecture 1", VideoStream("${Toledo.SITE}/film.mp4", "toledo=1")) {}
         Thread.sleep(6000)
         shot("video")

@@ -170,10 +170,11 @@ class ScreensTest {
         val deleted = mutableListOf<String>()
         val shown = mutableListOf<String>()
         val shared = mutableListOf<String>()
+        val played = mutableListOf<String>()
         screen(
             "recordings", Page.TOLEDO, toledo = ToledoState(failed = true, down = true, signedIn = false, archive = listOf(course)), course = course.id, source = archive,
             recordings = RecordingsState(saved = setOf(urls[0]), queue = urls.subList(1, 3), percent = 40, visible = true),
-            actions = UiActions(saveRecordings = { of, items -> assertEquals(course, of); saved += items.map { it.url!! } }, showRecording = { shown += it }, shareRecording = { _, item -> shared += item.url!! }, deleteRecording = { deleted += it }),
+            actions = UiActions(saveRecordings = { of, items -> assertEquals(course, of); saved += items.map { it.url!! } }, showRecording = { shown += it }, playRecording = { _, item -> played += item.url!! }, shareRecording = { _, item -> shared += item.url!! }, deleteRecording = { deleted += it }),
         ) {
             onNodeWithText("Lesson recordings").performClick()
             onNodeWithText("Saving: 40%").assertExists()
@@ -181,12 +182,14 @@ class ScreensTest {
             onNodeWithText("Show in folder").performClick()
             onAllNodesWithText("Share as MP4").onFirst().performClick()
             onAllNodesWithText("Share as MP4").onLast().performClick()
+            onAllNodesWithText("Play").onFirst().performClick()
             onNodeWithText("Delete").performClick()
             onNodeWithText("Save to watch without internet").performClick()
             onNodeWithText("Save all recordings to watch without internet").performClick()
         }
         assertEquals(listOf(urls.takeLast(1), urls), saved)
         assertEquals(listOf(urls[0], urls[3]), shared)
+        assertEquals(urls.take(1), played)
         assertEquals(urls.take(1), shown)
         assertEquals(urls.take(1), deleted)
     }

@@ -79,6 +79,7 @@ class UiActions(
     val refreshToledo: () -> Unit = {},
     val logOutToledo: () -> Unit = {},
     val saveCourse: (Course) -> Unit = {},
+    val playRecording: (Course, ContentItem) -> Unit = { _, _ -> },
     /** Keeps lesson recordings of a course on this computer. */
     val saveRecordings: (Course, List<ContentItem>) -> Unit = { _, _ -> },
     /** Shows a saved recording in File Explorer, by the address of its player. */

@@ -1,5 +1,10 @@
 package toledosolution.ui
 
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Button
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +64,7 @@ import toledosolution.data.Course
 import toledosolution.data.Grade
 import toledosolution.data.NotSignedIn
 import toledosolution.data.SiteBusy
+import toledosolution.data.Lessons
 import toledosolution.data.Toledo
 import toledosolution.Saving
 import toledosolution.savingText
@@ -192,9 +198,9 @@ fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps
         )
         when (tab) {
             0 -> Loaded(course.id, path, load = { source.contents(course.id, path.lastOrNull()?.first()) }) { items ->
-                if (Archive.isRecordings(path.lastOrNull()?.first())) SaveRecordings(course, items, actions)
+                if (Archive.isRecordings(path.lastOrNull()?.first()) || path.lastOrNull()?.first() == Lessons.LIST) SaveRecordings(course, items, actions)
                 CourseList(items, t("This folder is empty.", "Deze map is leeg.", "Ce dossier est vide.")) { item ->
-                    ContentCard(course, item, path.lastOrNull()?.first(), source, actions) { path = path + listOf(listOf(item.id, item.title)) }
+                    ContentCard(course, item, path.lastOrNull()?.first(), source, actions) { path = path + listOf(listOf(if (item.kind == ContentKind.RECORDINGS) Lessons.LIST else item.id, item.title)) }
                 }
             }
             1 -> Loaded(course.id, load = { source.announcements(course) }) { news ->
@@ -229,10 +235,11 @@ private fun ContentCard(course: Course, item: ContentItem, folder: String?, sour
     val page = if (Archive.has(course.id)) Archive.url(course.id) else Toledo.pageUrl(course.id, folder?.takeIf { isBody } ?: item.id)
     val expands = item.kind == ContentKind.DOCUMENT || item.kind == ContentKind.FILE
     var open by rememberSaveable(item.id) { mutableStateOf(isBody) }
+    val recording = item.url != null && Archive.isRecording(item.url)
     val onClick = {
         when (item.kind) {
-            ContentKind.FOLDER -> onFolder()
-            ContentKind.LINK -> item.url?.let(actions.openLink) ?: actions.open(Toledo.courseUrl(course.id))
+            ContentKind.FOLDER, ContentKind.RECORDINGS -> onFolder()
+            ContentKind.LINK -> if (recording) actions.playRecording(course, item) else item.url?.let(actions.openLink) ?: actions.open(Toledo.courseUrl(course.id))
             ContentKind.DOCUMENT, ContentKind.FILE -> open = !open
             // Tests, assignments and discussions need Toledo itself.
             ContentKind.TASK, ContentKind.OTHER -> actions.open(Toledo.courseUrl(course.id))
@@ -242,11 +249,11 @@ private fun ContentCard(course: Course, item: ContentItem, folder: String?, sour
         Column(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(8.dp)) {
             if (!isBody) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(item.kind.icon, item.kind.label, tint = MaterialTheme.colorScheme.primary)
+                    Icon(if (recording) Icons.Rounded.PlayCircle else item.kind.icon, item.kind.label, tint = MaterialTheme.colorScheme.primary)
                     Text(item.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 }
             }
-            if (item.url != null && Archive.isRecording(item.url)) SaveRecording(course, item, item.url, actions)
+            if (recording) RecordingButtons(course, item, item.url!!, actions)
             if (hasBody && (open || !expands)) TeacherContent(item.html, actions.openLink, page)
             if (open && expands) {
                 Loaded(item.id, load = { source.attachments(course.id, item.id) }) { files ->
@@ -281,30 +288,27 @@ private fun SaveRecordings(course: Course, items: List<ContentItem>, actions: Ui
     }
 }
 
+/** What the student can do with the recording that plays at [url]. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SaveRecording(course: Course, item: ContentItem, url: String, actions: UiActions) {
+private fun RecordingButtons(course: Course, item: ContentItem, url: String, actions: UiActions) {
     val recordings = LocalRecordings.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        when {
-            url in recordings.saved -> {
-                Text(t("On your computer", "Op je computer", "Sur ton ordinateur"), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (recordings.visible) TextButton({ actions.showRecording(url) }) { Text(t("Show in folder", "Tonen in map", "Afficher dans le dossier")) }
-                ShareRecording(course, item, actions)
-                TextButton({ actions.deleteRecording(url) }) { Text(t("Delete", "Verwijderen", "Supprimer")) }
-            }
-            recordings.queue.firstOrNull() == url -> Text(t("Saving: ${recordings.percent}%", "Bewaren: ${recordings.percent}%", "Enregistrement : ${recordings.percent} %"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            url in recordings.queue -> Text(t("In the queue", "In de wachtrij", "En attente"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> {
-                TextButton({ actions.saveRecordings(course, listOf(item)) }) { Text(t("Save to watch without internet", "Bewaren om zonder internet te bekijken", "Garder pour voir sans internet")) }
-                ShareRecording(course, item, actions)
-            }
-        }
+    val saved = url in recordings.saved
+    val status = when {
+        recordings.queue.firstOrNull() == url -> t("Saving: ${recordings.percent}%", "Bewaren: ${recordings.percent}%", "Enregistrement : ${recordings.percent} %")
+        url in recordings.queue -> t("In the queue", "In de wachtrij", "En attente")
+        saved -> t("On your computer", "Op je computer", "Sur ton ordinateur")
+        else -> null
     }
-}
-
-@Composable
-private fun ShareRecording(course: Course, item: ContentItem, actions: UiActions) {
-    TextButton({ actions.shareRecording(course, item) }) { Text(t("Share as MP4", "Delen als mp4", "Partager en MP4")) }
+    if (status != null) Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ actions.playRecording(course, item) }) { Text(t("Play", "Afspelen", "Lire")) }
+        if (url in recordings.queue) return@FlowRow
+        TextButton({ actions.shareRecording(course, item) }) { Text(t("Share as MP4", "Delen als mp4", "Partager en MP4")) }
+        if (!saved) TextButton({ actions.saveRecordings(course, listOf(item)) }) { Text(t("Save to watch without internet", "Bewaren om zonder internet te bekijken", "Garder pour voir sans internet")) }
+        if (saved && recordings.visible) TextButton({ actions.showRecording(url) }) { Text(t("Show in folder", "Tonen in map", "Afficher dans le dossier")) }
+        if (saved) TextButton({ actions.deleteRecording(url) }) { Text(t("Delete", "Verwijderen", "Supprimer")) }
+    }
 }
 
 private val ContentKind.icon
@@ -313,6 +317,7 @@ private val ContentKind.icon
         ContentKind.DOCUMENT -> Icons.AutoMirrored.Rounded.Article
         ContentKind.FILE -> Icons.Rounded.AttachFile
         ContentKind.LINK -> Icons.Rounded.Link
+        ContentKind.RECORDINGS -> Icons.Rounded.VideoLibrary
         ContentKind.TASK -> Icons.AutoMirrored.Rounded.Assignment
         ContentKind.OTHER -> Icons.Rounded.Extension
     }
@@ -323,6 +328,7 @@ private val ContentKind.label
         ContentKind.DOCUMENT -> "Document"
         ContentKind.FILE -> t("File", "Bestand", "Fichier")
         ContentKind.LINK -> "Link"
+        ContentKind.RECORDINGS -> t("Lesson recordings", "Lesopnames", "Enregistrements des cours")
         ContentKind.TASK -> t("Task", "Taak", "Tâche")
         ContentKind.OTHER -> t("Other", "Andere", "Autre")
     }

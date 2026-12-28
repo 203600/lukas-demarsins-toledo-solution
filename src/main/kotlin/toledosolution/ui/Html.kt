@@ -38,6 +38,7 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import toledosolution.data.Archive
+import toledosolution.data.Lessons
 import toledosolution.data.Toledo
 import toledosolution.t
 import org.json.JSONObject
@@ -209,7 +210,13 @@ private const val FILE = "data-file"
 private fun readable(html: String, page: String?): Element {
     val body = Jsoup.parseBodyFragment(html, Toledo.SITE + "/").body()
     body.select("script, style").remove()
-    // A video such as a knowledge clip only plays on the page itself, because Toledo has to start its player.
+    // Recordings that play in the app.
+    for (video in body.select("iframe[src], a[href], [data-bbtype=embedded-app]")) {
+        val url = listOf("src", "href", "data-bbfile").firstNotNullOfOrNull { Lessons.player(video.attr(it)) } ?: continue
+        val name = video.fileInfo("displayName", "linkName", "title") ?: video.text().ifBlank { video.attr("title") }.ifBlank { Lessons.name() }
+        video.replaceWith(Element("a").attr("href", url).attr(FILE, "video").text(name))
+    }
+    // Another video such as a knowledge clip only plays on the page itself, because Toledo has to start its player.
     if (page != null) for (video in body.select("[data-bbtype=embedded-app]")) {
         val name = video.fileInfo("displayName", "linkName", "title") ?: video.text().ifBlank { null }
         val label = t("Watch the video", "Video bekijken", "Regarder la vidéo") + name?.let { ": $it" }.orEmpty()

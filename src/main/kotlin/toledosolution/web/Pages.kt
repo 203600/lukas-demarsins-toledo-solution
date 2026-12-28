@@ -3,9 +3,12 @@ package toledosolution.web
 import toledosolution.data.Archive
 import toledosolution.data.Exam
 import toledosolution.data.KuLoket
+import toledosolution.data.Lessons
 import toledosolution.data.Toledo
 import toledosolution.data.VideoStream
 import java.net.URI
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /** Sites that open in a window of the app, so that they share one login with it. Others open in the student's own browser. */
 fun opensInApp(url: String): Boolean {
@@ -36,7 +39,7 @@ class PageResults(
  * only run on the pages below, and never on the login page.
  */
 fun WebEngine.show(url: String, results: PageResults) = open(
-    PageRequest(url, title = if (url.startsWith(Archive.PLAYER)) recordingTitle() else null, poll = url in setOf(Toledo.LOGIN, Toledo.PORTAL_LOGIN, Archive.LOGIN), onClosed = { results.closed(url) }) { page ->
+    PageRequest(url, poll = url in setOf(Toledo.LOGIN, Toledo.PORTAL_LOGIN, Archive.LOGIN), onClosed = { results.closed(url) }) { page ->
         if (loginFinished(url, page.address)) {
             if (signedIn(url, page)) page.close()
         } else if (url == KuLoket.EXAMS) {
@@ -46,10 +49,28 @@ fun WebEngine.show(url: String, results: PageResults) = open(
 )
 
 
-/** Plays a lesson recording that the student saved, also without internet. */
-fun WebEngine.playSaved(file: java.io.File) = open(PageRequest("", title = recordingTitle(), file = file))
+/** Plays a lesson recording: the saved [file], also without internet, or else the player at [url]. */
+fun WebEngine.playRecording(url: String, title: String, file: java.io.File?, onShare: () -> Unit) = open(
+    PageRequest(if (file == null) url else "", title = title, file = file, button = PageButton(toledosolution.t("Share as MP4", "Delen als mp4", "Partager en MP4"), onShare)),
+)
 
-private fun recordingTitle() = toledosolution.t("Lesson recording", "Lesopname", "Enregistrement du cours")
+/** Reads the list of all lesson recordings at [link] out of sight, which fills itself while it loads. Null when that takes too long. */
+suspend fun WebEngine.readRecordings(link: String): String? = suspendCancellableCoroutine { result ->
+    var best: String? = null
+    var count = 0
+    var same = 0
+    hidden<String>(link, { result.resume(it ?: best.takeIf { count > 0 }) }, poll = true) { page, done ->
+        if (host(page.address) != Lessons.HOST) return@hidden
+        val answer = page.evaluate(Lessons.LIST_SCRIPT) as? String ?: return@hidden
+        val now = Lessons.recordings(answer)?.size ?: return@hidden
+        if (now > count || best == null) {
+            best = answer
+            count = now
+            same = 0
+        } else same++
+        if (same >= (if (count == 0) 4 else if (Lessons.hasMore(answer)) 3 else 1)) done(best!!)
+    }
+}
 
 fun WebEngine.importExams(results: PageResults) = hidden(KuLoket.EXAMS, results.exams) { page, done -> exams(page, done) }
 
@@ -59,14 +80,14 @@ fun WebEngine.importPortal(results: PageResults) = hidden<Boolean>(Toledo.PORTAL
 }
 
 /** [onDone] gets null when it didn't work in time. */
-private fun <T> WebEngine.hidden(url: String, onDone: (T?) -> Unit, onPage: (WebPage, (T) -> Unit) -> Unit) {
+private fun <T> WebEngine.hidden(url: String, onDone: (T?) -> Unit, poll: Boolean = url == Toledo.PORTAL_LOGIN, onPage: (WebPage, (T) -> Unit) -> Unit) {
     var answered = false
     fun answer(value: T?) {
         if (answered) return
         answered = true
         onDone(value)
     }
-    open(PageRequest(url, visible = false, poll = url == Toledo.PORTAL_LOGIN, onClosed = { answer(null) }) { page ->
+    open(PageRequest(url, visible = false, poll = poll, onClosed = { answer(null) }) { page ->
         onPage(page) {
             answer(it)
             page.close()

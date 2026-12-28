@@ -1,5 +1,7 @@
 package toledosolution
 
+import toledosolution.data.Lessons
+import toledosolution.data.ContentItem
 import toledosolution.data.Announcement
 import toledosolution.data.Archive
 import toledosolution.data.CalendarEntry
@@ -249,6 +251,18 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
 
     /** Stops with [IsVideo] when it's a video, unless the student asks for the whole [videos]. */
     suspend fun download(url: String, name: String?, videos: Boolean = false): File = read { download(url, folder, name, videos) }
+
+    /** All lesson recordings of a course in Toledo. [read] opens their page, which is slow, so the app remembers them for a while. */
+    suspend fun lessons(courseId: String, read: suspend (String) -> String?): List<ContentItem> {
+        val url = Lessons.list(courseId)
+        fun kept() = kept.text(url)?.let(Lessons::recordings)
+        val recent = withContext(Dispatchers.IO) { kept.date(url)?.isAfter(Instant.now().minusSeconds(600)) == true }
+        if (recent || state.value.offline) withContext(Dispatchers.IO) { kept() }?.let { return it }
+        val answer = read(url) ?: return withContext(Dispatchers.IO) { kept() } ?: throw IOException("The recordings didn't load")
+        val recordings = Lessons.recordings(answer).orEmpty()
+        if (recordings.isNotEmpty()) withContext(Dispatchers.IO) { kept.keep(url, answer) }
+        return recordings
+    }
 
     /** The file from [url] when it's on the computer already. */
     suspend fun keptFile(url: String): File? = withContext(Dispatchers.IO) { kept.file(url) }

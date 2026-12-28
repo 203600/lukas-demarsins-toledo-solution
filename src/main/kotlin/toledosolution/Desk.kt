@@ -8,10 +8,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import toledosolution.data.Archive
 import toledosolution.data.ContentItem
+import toledosolution.data.ContentKind
 import toledosolution.data.Course
 import toledosolution.data.IsVideo
 import toledosolution.data.Kept
 import toledosolution.data.KuLoket
+import toledosolution.data.Lessons
 import toledosolution.data.NotSignedIn
 import toledosolution.data.Opener
 import toledosolution.data.Toledo
@@ -24,7 +26,8 @@ import toledosolution.web.importExams
 import toledosolution.web.importPortal
 import toledosolution.web.opensInApp
 import toledosolution.web.play
-import toledosolution.web.playSaved
+import toledosolution.web.playRecording
+import toledosolution.web.readRecordings
 import toledosolution.web.show
 
 /** Does what the screens ask for: opening pages, files and videos, and handing on what the pages answer. */
@@ -88,10 +91,11 @@ class Desk(
         }
     }
 
-    private fun playRecording(url: String) {
+    private fun playRecording(course: Course, item: ContentItem) {
+        val url = item.url ?: return
         scope.launch {
             val file = withContext(Dispatchers.IO) { toledo.recordings.file(url) }
-            if (file != null) web.playSaved(file) else open(url)
+            web.playRecording(url, item.title, file, onShare = { share(course, item) })
         }
     }
 
@@ -111,8 +115,10 @@ class Desk(
                 }
             }
             val file = withContext(Dispatchers.IO) { recordings.file(url) }
+            // From there, the student can also drag it.
+            withContext(Dispatchers.IO) { recordings.visible(url) }?.let(opener::show)
             model.show(
-                if (file != null && opener.copy(file)) t("The MP4 file is copied. Paste it with Ctrl+V in a chat or an email.", "Het mp4-bestand is gekopieerd. Plak het met Ctrl+V in een chat of een e-mail.", "Le fichier MP4 est copié. Colle-le avec Ctrl+V dans une discussion ou un e-mail.")
+                if (file != null && opener.copy(file)) t("The MP4 file is copied. Paste it with Ctrl+V, or drag it from the folder. Only share it with someone who may see it.", "Het mp4-bestand is gekopieerd. Plak het met Ctrl+V, of sleep het uit de map. Deel het alleen met iemand die het mag zien.", "Le fichier MP4 est copié. Colle-le avec Ctrl+V, ou fais-le glisser depuis le dossier. Ne le partage qu'avec quelqu'un qui peut le voir.")
                 else t("Couldn't copy the file. Try again.", "Kon het bestand niet kopiëren. Probeer het opnieuw.", "Impossible de copier le fichier. Réessaie."),
             )
         }
@@ -135,10 +141,15 @@ class Desk(
         open(if (Archive.isFile(file)) Archive.LOGIN else Toledo.LOGIN)
     }
 
+    private fun courseName(id: String) = toledo.state.value.courses.find { it.id == id }?.name ?: t("Course", "Vak", "Cours")
+
+    /** For a recording in the text of a teacher, which doesn't say of which course it is. */
+    private fun noCourse() = Course("", t("Course", "Vak", "Cours"), "", community = false, lastOpened = null)
+
     val actions = UiActions(
         open = ::open,
         openLink = { url ->
-            if (Archive.isRecording(url)) playRecording(url)
+            if (Archive.isRecording(url)) playRecording(noCourse(), ContentItem(url, Lessons.name(), "", ContentKind.LINK, url))
             else if (isToledoFile(url)) download(url, null)
             else if (listOf("https://", "http://", "mailto:").any { url.startsWith(it, ignoreCase = true) }) open(url)
         },
@@ -158,6 +169,7 @@ class Desk(
         refreshToledo = toledo::refresh,
         logOutToledo = toledo::logOut,
         saveCourse = { course -> toledo.save(course) { model.show(it) } },
+        playRecording = ::playRecording,
         saveRecordings = { course, items -> toledo.recordings.save(course.name, items) { model.show(it) } },
         showRecording = { url ->
             scope.launch {
@@ -172,7 +184,9 @@ class Desk(
 
     val source = object : CourseSource {
         override suspend fun contents(courseId: String, folder: String?) =
-            if (Archive.has(courseId)) toledo.archive.contents(courseId, folder).also { items -> toledo.recordings.look(toledo.state.value.archive?.find { it.id == courseId }?.name ?: t("Course", "Vak", "Cours"), items) } else toledo.read { contents(courseId, folder) }
+            if (Archive.has(courseId)) toledo.archive.contents(courseId, folder).also { items -> toledo.recordings.look(toledo.state.value.archive?.find { it.id == courseId }?.name ?: t("Course", "Vak", "Cours"), items) }
+            else if (folder == Lessons.LIST) toledo.lessons(courseId, web::readRecordings).also { items -> toledo.recordings.look(courseName(courseId), items) }
+            else toledo.read { contents(courseId, folder) }.also { items -> toledo.recordings.look(courseName(courseId), items) }
         override suspend fun attachments(courseId: String, contentId: String) =
             if (Archive.has(courseId)) toledo.archive.attachments(courseId, contentId) else toledo.read { attachments(courseId, contentId) }
         override suspend fun announcements(course: Course) = toledo.read { announcements(course) }

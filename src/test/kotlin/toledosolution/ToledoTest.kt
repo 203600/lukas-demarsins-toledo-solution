@@ -14,6 +14,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
@@ -113,6 +114,33 @@ class ToledoTest {
             items.map { it.kind },
         )
         assertEquals("https://example.org", items[2].url)
+    }
+
+    @Test fun `finds lesson recordings`() = runBlocking {
+        answer(
+            "$api/v1/courses/_1_1/contents?limit=100",
+            """{"results":[
+              {"id":"_1_1","title":"Kaltura Media Gallery","contentHandler":{"id":"resource/x-bb-bltiplacement-KalturaMediaGalleryCourseContent","placementHandle":"x"}},
+              {"id":"_2_1","title":"Example lesson","contentHandler":{"id":"resource/x-bb-blti-link","url":"https://kaltura-kaf.edu.kuleuven.cloud/browseandembed/index/media/entryid/1_example0/showDescription/false/playerSkin/12345678/"}},
+              {"id":"_3_1","title":"Feedback","contentHandler":{"id":"resource/x-bb-blti-link","url":"https://example.org/lti/launch"}},
+              {"id":"_4_1","title":"Media Gallery rules","contentHandler":{"id":"resource/x-bb-document"}}]}""",
+        )
+        val items = toledo.contents("_1_1")
+        assertEquals(listOf(ContentKind.RECORDINGS, ContentKind.LINK, ContentKind.OTHER, ContentKind.DOCUMENT), items.map { it.kind })
+        assertEquals("Lesson recordings", items[0].title)
+        assertEquals("${toledosolution.data.Archive.PLAYER}1_example0", items[1].url)
+
+        val found = """{"items":[{"id":"1_example0","title":"Lesson 1","length":"01:25:30"},{"id":"0_example1","title":"","length":""}],"more":true}"""
+        val recordings = toledosolution.data.Lessons.recordings(found)!!
+        assertEquals(listOf("Lesson 1", "Lesson recording"), recordings.map { it.title })
+        assertEquals(listOf("1_example0", "0_example1"), recordings.map { it.url!!.removePrefix(toledosolution.data.Archive.PLAYER) })
+        assertTrue(toledosolution.data.Lessons.hasMore(found))
+        assertEquals(null, toledosolution.data.Lessons.recordings("null"))
+        assertTrue(toledosolution.data.Lessons.LIST_SCRIPT.startsWith("return (function"))
+
+        // A recording inside a page.
+        val html = """<p><iframe title="Example lesson" src="https://kaltura-kaf.edu.kuleuven.cloud/browseandembed/index/media/entryid/1_example0/showDescription/false"></iframe></p>"""
+        assertEquals(listOf(toledosolution.ui.TeacherBlock.File("Example lesson", items[1].url!!, true)), toledosolution.ui.teacherBlocks(html))
     }
 
     @Test fun `matches grades to their columns`() = runBlocking {

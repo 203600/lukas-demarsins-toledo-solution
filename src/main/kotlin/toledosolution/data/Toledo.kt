@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import toledosolution.t
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -31,7 +32,8 @@ data class ToledoUpdate(
 /** What KU Leuven's own start page for Toledo knows. */
 data class Portal(val courses: List<Course>, val updates: List<ToledoUpdate>)
 
-enum class ContentKind { FOLDER, DOCUMENT, FILE, LINK, TASK, OTHER }
+/** [RECORDINGS] is the list of all lesson recordings of a course, see [Lessons]. */
+enum class ContentKind { FOLDER, DOCUMENT, FILE, LINK, TASK, RECORDINGS, OTHER }
 
 data class ContentItem(val id: String, val title: String, val html: String, val kind: ContentKind, val url: String?, val modified: Instant? = null)
 
@@ -107,18 +109,24 @@ class Toledo(
         val path = if (folder == null) "contents" else "contents/$folder/children"
         return pages("$api/v1/courses/$courseId/$path?limit=100").filter { it.isAvailable() }.map {
             val handler = it.optJSONObject("contentHandler")
+            val title = it.text("title") ?: "Untitled"
+            // One recording, as a link of its own.
+            val recording = handler?.let { Lessons.player(it.toString()) }
+            val kind = if (recording != null) ContentKind.LINK else kind(handler?.text("id").orEmpty().lowercase(), title, it.optBoolean("hasChildren"))
             ContentItem(
                 id = it.getString("id"),
-                title = it.text("title") ?: "Untitled",
+                // Teachers mostly leave the name "Kaltura Media Gallery".
+                title = if (kind == ContentKind.RECORDINGS && "kaltura" in title.lowercase()) t("Lesson recordings", "Lesopnames", "Enregistrements des cours") else title,
                 html = it.html("body").ifBlank { it.html("description") },
-                kind = kind(handler?.text("id").orEmpty(), it.optBoolean("hasChildren")),
-                url = handler?.text("url"),
+                kind = kind,
+                url = recording ?: handler?.text("url"),
                 modified = it.time("modified"),
             )
         }
     }
 
-    private fun kind(handler: String, hasChildren: Boolean) = when {
+    private fun kind(handler: String, title: String, hasChildren: Boolean) = when {
+        "blti" in handler && ("kalturamediagallery" in handler || "media gallery" in title.lowercase()) -> ContentKind.RECORDINGS
         // Ultra stores a page as a folder with one hidden "ultraDocumentBody" child.
         "folder" in handler || "lesson" in handler || hasChildren -> ContentKind.FOLDER
         "externallink" in handler -> ContentKind.LINK

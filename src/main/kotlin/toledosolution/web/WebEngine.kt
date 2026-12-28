@@ -41,6 +41,9 @@ interface WebPage {
     fun close()
 }
 
+/** A button at the top of a page. */
+class PageButton(val text: String, val onClick: () -> Unit)
+
 /** What to open, and what to do with it. */
 class PageRequest(
     val url: String,
@@ -51,6 +54,7 @@ class PageRequest(
     val title: String? = null,
     /** A video on this computer, instead of the page at [url]. */
     val file: File? = null,
+    val button: PageButton? = null,
     /** Calls [onPage] again every two seconds, for pages that change without loading again. */
     val poll: Boolean = false,
     val onClosed: () -> Unit = {},
@@ -186,19 +190,20 @@ class WebEngine(
         private var loaded = false
 
         init {
-            shell.layout = GridLayout(4, false).apply { marginWidth = 0; marginHeight = 0; verticalSpacing = 0; marginTop = 0 }
+            shell.layout = GridLayout(if (request.button == null) 4 else 5, false).apply { marginWidth = 0; marginHeight = 0; verticalSpacing = 0; marginTop = 0 }
             shell.text = request.title ?: t("Loading…", "Laden…", "Chargement…")
             icon()?.use { stream -> Image(display, stream).let { image -> shell.image = image; shell.addDisposeListener { image.dispose() } } }
             if (request.html == null) {
                 button("←", t("Back", "Terug", "Retour")) { browser.back() }
                 button("⟳", t("Load again", "Opnieuw laden", "Recharger")) { browser.refresh() }
                 host = Label(shell, SWT.NONE).apply { layoutData = GridData(SWT.FILL, SWT.CENTER, true, false).apply { horizontalIndent = 8 } }
+                request.button?.let { extra -> button(extra.text, extra.text) { extra.onClick() } }
                 button(t("Close", "Sluiten", "Fermer"), t("Close", "Sluiten", "Fermer")) { close() }
             } else {
                 host = null
                 shell.background = Color(0, 0, 0)
             }
-            val place = Composite(shell, SWT.NONE).apply { layout = FillLayout(); layoutData = GridData(SWT.FILL, SWT.FILL, true, true, 4, 1) }
+            val place = Composite(shell, SWT.NONE).apply { layout = FillLayout(); layoutData = GridData(SWT.FILL, SWT.FILL, true, true, (shell.layout as GridLayout).numColumns, 1) }
             browser = waiting { Browser(place, SWT.EDGE) }
             browser.addLocationListener(object : LocationAdapter() {
                 override fun changing(event: LocationEvent) {
@@ -237,6 +242,9 @@ class WebEngine(
                 shell.open()
                 shell.forceActive()
             } else {
+                // Without a size, the page has nothing in view.
+                shell.setSize(1080, 1400)
+                shell.layout()
                 display.timerExec(45_000) { close() }
             }
             if (request.html != null) browser.setText(request.html) else if (!parent) browser.url = request.file?.toURI()?.toASCIIString()?.replaceFirst("file:/", "file:///") ?: request.url
