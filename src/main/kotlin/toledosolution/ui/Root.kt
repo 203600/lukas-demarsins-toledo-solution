@@ -55,7 +55,7 @@ object Links {
 }
 
 enum class Page(private val text: () -> String, val icon: ImageVector) {
-    TOLEDO({ t("Courses", "Vakken", "Cours") }, Icons.Rounded.School),
+    TOLEDO({ "Toledo" }, Icons.Rounded.School),
     EXAMS({ t("Exams", "Examens", "Examens") }, Icons.Rounded.HistoryEdu),
     SETTINGS({ t("Settings", "Instellingen", "Réglages") }, Icons.Rounded.Settings);
 

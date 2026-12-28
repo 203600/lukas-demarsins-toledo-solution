@@ -19,7 +19,7 @@ class ToledoNews(private val store: Store, private val toledo: Toledo, private v
         } catch (_: NotSignedIn) {
             // Once, until the student has logged in again.
             if (store.toledoKnown != null && !store.toledoLoginAsked) {
-                notify(t("Log in again", "Log opnieuw in", "Reconnecte-toi"), t("Then the app can tell you about new updates.", "Dan kan de app je nieuwe updates melden.", "L'appli pourra alors te signaler les nouveautés."))
+                notify(t("Log in to Toledo again", "Log opnieuw in bij Toledo", "Reconnecte-toi à Toledo"), t("Then the app can tell you about new updates.", "Dan kan de app je nieuwe updates melden.", "L'appli pourra alors te signaler les nouveautés."))
                 store.toledoLoginAsked = true
             }
         }
@@ -27,7 +27,7 @@ class ToledoNews(private val store: Store, private val toledo: Toledo, private v
 
     private fun show(updates: List<ToledoUpdate>) {
         if (updates.size > MAX_SEPARATE) {
-            notify(t("${updates.size} new updates in your courses", "${updates.size} nieuwe updates in je vakken", "${updates.size} nouveautés dans tes cours"), updates.map { it.course }.filter { it.isNotEmpty() }.distinct().joinToString(", "))
+            notify(t("${updates.size} new updates on Toledo", "${updates.size} nieuwe updates op Toledo", "${updates.size} nouveautés sur Toledo"), updates.map { it.course }.filter { it.isNotEmpty() }.distinct().joinToString(", "))
         } else {
             updates.forEach { notify(it.title, it.course) }
         }

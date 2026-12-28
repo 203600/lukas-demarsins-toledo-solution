@@ -118,7 +118,7 @@ fun <T> Loaded(vararg keys: Any?, load: suspend () -> T, content: @Composable (T
             val busy = current.exceptionOrNull() is SiteBusy
             EmptyNote(
                 when {
-                    current.exceptionOrNull() is NotSignedIn -> t("Your login has ended. Go back and log in again.", "Je bent uitgelogd. Ga terug en log opnieuw in.", "Ta session est terminée. Retourne en arrière et reconnecte-toi.")
+                    current.exceptionOrNull() is NotSignedIn -> t("Your Toledo login has ended. Go back and log in again.", "Je bent uitgelogd bij Toledo. Ga terug en log opnieuw in.", "Ta session Toledo est terminée. Retourne en arrière et reconnecte-toi.")
                     busy -> (wait ?: 0).let {
                         val time = if (it < 100) "$it s" else "${(it + 59) / 60} min"
                         t("The archive is busy. The app tries again by itself in $time.", "Het archief is druk bezet. De app probeert het vanzelf opnieuw over $time.", "Les archives sont surchargées. L'app réessaie toute seule dans $time.")
@@ -171,7 +171,7 @@ fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps
         // The archive only has files.
         val archive = Archive.has(course.id)
         if (archive) Text(
-            t("From the temporary archive. The files can be up to 4 weeks old.", "Uit het tijdelijke archief. De bestanden kunnen tot 4 weken oud zijn.", "Des archives temporaires. Les fichiers peuvent dater de 4 semaines."),
+            t("From Toledo's temporary archive. The files can be up to 4 weeks old.", "Uit het tijdelijke archief van Toledo. De bestanden kunnen tot 4 weken oud zijn.", "Des archives temporaires de Toledo. Les fichiers peuvent dater de 4 semaines."),
             Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )
         if (archive && path.isEmpty()) TextButton({ actions.saveCourse(course) }, Modifier.padding(horizontal = 8.dp), enabled = !queued && saving?.course != course.id) {
@@ -255,7 +255,7 @@ private fun ContentCard(course: Course, item: ContentItem, folder: String?, sour
                             FileRow(file.name) { actions.openFile(course.id, item.id, file) }
                         }
                         if (isBody || files.isEmpty() && !hasBody) {
-                            TextButton({ actions.open(page) }) { Text(t("Open this on the web page", "Open dit op de webpagina", "Ouvrir sur la page web")) }
+                            TextButton({ actions.open(page) }) { Text(t("Open this in Toledo", "Open dit in Toledo", "Ouvrir dans Toledo")) }
                         }
                     }
                 }

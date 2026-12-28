@@ -139,7 +139,7 @@ class ScreensTest {
 
     @Test fun `the archive while Toledo is down`() = screen(
         "archive", Page.TOLEDO, toledo = ToledoState(failed = true, down = true, signedIn = false, archive = courses.map { it.copy(id = "archive ${it.id}") }),
-    ) { onNodeWithText("The normal site isn't back yet.").assertExists() }
+    ) { onNodeWithText("Toledo itself isn't back yet.").assertExists() }
 
     @Test fun `a new student goes to the archive while Toledo is down`() {
         val opened = mutableListOf<String>()
@@ -147,7 +147,7 @@ class ScreensTest {
         val actions = UiActions(open = { opened += it })
         screen("down-new", Page.TOLEDO, toledo = down, actions = actions) {
             onNodeWithText("Log in with KU Leuven").assertDoesNotExist()
-            onNodeWithText("Log in to the archive").performClick()
+            onNodeWithText("Log in to the Toledo archive").performClick()
         }
         // The courses from the start page have no files, so they go there too.
         screen("down-portal", Page.TOLEDO, toledo = down.copy(portal = Portal(courses.take(1), emptyList())), actions = actions) {

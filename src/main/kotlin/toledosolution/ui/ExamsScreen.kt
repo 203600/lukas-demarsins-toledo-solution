@@ -44,16 +44,16 @@ fun ExamsScreen(state: AppState, actions: UiActions, onPersonal: (Long) -> Unit,
         item { ScreenTitle(t("Exams", "Examens", "Examens")) }
         if (state.exams.isEmpty()) item {
             EmptyNote(t(
-                "No exams yet. They only appear once your exam schedule is published. Until then you can add them yourself.",
-                "Nog geen examens. Ze verschijnen pas als je examenrooster gepubliceerd is. Tot dan kun je ze zelf toevoegen.",
-                "Pas encore d'examens. Ils n'apparaissent qu'une fois ton horaire publié. D'ici là, tu peux les ajouter toi-même.",
+                "No exams yet. KU Loket only gives them once your exam schedule is published. Until then you can add them yourself.",
+                "Nog geen examens. KU Loket geeft ze pas door als je examenrooster gepubliceerd is. Tot dan kun je ze zelf toevoegen.",
+                "Pas encore d'examens. KU Loket ne les donne qu'une fois ton horaire publié. D'ici là, tu peux les ajouter toi-même.",
             ))
         }
         state.exams.groupBy { ExamPeriod.of(it.day) }.forEach { (period, exams) ->
             item { SectionTitle(period.first.label(period.second)) }
             items(exams) { ExamCard(it, state.today, onPersonal) }
         }
-        item { Button({ actions.open(KuLoket.EXAMS) }, Modifier.fillMaxWidth()) { Text(t("Get my exams", "Mijn examens ophalen", "Récupérer mes examens")) } }
+        item { Button({ actions.open(KuLoket.EXAMS) }, Modifier.fillMaxWidth()) { Text(t("Get them from KU Loket", "Ophalen uit KU Loket", "Récupérer depuis KU Loket")) } }
         item { OutlinedButton(onAdd, Modifier.fillMaxWidth()) { Text(t("Add an exam", "Examen toevoegen", "Ajouter un examen")) } }
     }
 }

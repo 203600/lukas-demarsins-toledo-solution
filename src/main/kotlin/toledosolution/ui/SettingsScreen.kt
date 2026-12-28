@@ -40,7 +40,7 @@ private val reminderChoices = listOf(
 )
 
 private fun reminderName(kind: PlanKind) = when (kind) {
-    PlanKind.DEADLINE -> t("Course deadlines", "Deadlines van je vakken", "Échéances des cours")
+    PlanKind.DEADLINE -> t("Toledo deadlines", "Toledo-deadlines", "Échéances Toledo")
     PlanKind.EXAM -> t("Exams", "Examens", "Examens")
 }
 
@@ -87,7 +87,7 @@ fun SettingsScreen(state: AppState, actions: UiActions) {
         item { DataCard(actions) }
         item {
             Text(t("You have version ${App.version}.", "Je hebt versie ${App.version}.", "Tu as la version ${App.version}."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(t("${App.name} isn't an official app of your university.", "${App.name} is geen officiële app van je universiteit.", "${App.name} n'est pas une appli officielle de ton université."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("${App.name} isn't an official app of KU Leuven.", "${App.name} is geen officiële app van KU Leuven.", "${App.name} n'est pas une appli officielle de KU Leuven."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             state.update?.let { update ->
                 OutlinedButton({ actions.openLink(AppUpdate.DOWNLOAD) }) { Text(t("Download version ${update.version}", "Versie ${update.version} downloaden", "Télécharger la version ${update.version}")) }
             }
@@ -129,7 +129,7 @@ private fun LazyListScope.reminders(settings: Settings, actions: UiActions) {
             }
         }
     }
-    item { SectionTitle(t("New in your courses", "Nieuw in je vakken", "Nouveau dans tes cours")) }
+    item { SectionTitle(t("New on Toledo", "Nieuw op Toledo", "Nouveau sur Toledo")) }
     item {
         val name = t("Notifications for new updates", "Meldingen voor nieuwe updates", "Notifications des nouveautés")
         SettingsCard {
@@ -139,15 +139,15 @@ private fun LazyListScope.reminders(settings: Settings, actions: UiActions) {
             }
             Text(
                 t(
-                    "For new files, grades, tests and messages. The app looks about once an hour, so a notification can come late. When you're logged out, you get one asking you to log in again.",
-                    "Voor nieuwe bestanden, punten, tests en berichten. De app kijkt ongeveer elk uur, dus een melding kan wat later komen. Als je uitgelogd wordt, vraagt een melding je om opnieuw in te loggen.",
-                    "Pour les nouveaux fichiers, notes, tests et messages. L'appli regarde environ une fois par heure, donc une notification peut arriver en retard. Si tu es déconnecté, une notification te demande de te reconnecter.",
+                    "For new files, grades, tests and messages. The app looks about once an hour, so a notification can come late. When KU Leuven logs you out, you get one asking you to log in again.",
+                    "Voor nieuwe bestanden, punten, tests en berichten. De app kijkt ongeveer elk uur, dus een melding kan wat later komen. Als KU Leuven je uitlogt, vraagt een melding je om opnieuw in te loggen.",
+                    "Pour les nouveaux fichiers, notes, tests et messages. L'appli regarde environ une fois par heure, donc une notification peut arriver en retard. Si KU Leuven te déconnecte, une notification te demande de te reconnecter.",
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
             )
         }
     }
-    item { SectionTitle(t("Courses without internet", "Vakken zonder internet", "Cours sans internet")) }
+    item { SectionTitle(t("Toledo without internet", "Toledo zonder internet", "Toledo sans internet")) }
     item { SpaceCard(settings, actions) }
 }
 
@@ -166,13 +166,13 @@ private fun SpaceCard(settings: Settings, actions: UiActions) {
         choice(t("Also the videos", "Ook de video's", "Aussi les vidéos"), settings.toledoSaveVideos, settings.toledoSave) { settings.copy(toledoSaveVideos = it) }
         Text(
             t(
-                "While the app is open, it saves the files of your courses one by one, at most once a day. Videos can take a lot of space. One that is larger than a quarter of the space below isn't saved, and neither is one that only plays on its own web page. While your courses can't be reached, you save a course yourself from the archive.",
-                "Zolang de app open is, bewaart hij de bestanden van je vakken een voor een, hoogstens een keer per dag. Video's kunnen veel plaats innemen. Een video die groter is dan een kwart van de ruimte hieronder wordt niet bewaard, en een video die alleen op zijn eigen webpagina speelt ook niet. Als je vakken niet bereikbaar zijn, bewaar je zelf een vak uit het archief.",
-                "Tant que l'appli est ouverte, elle enregistre les fichiers de tes cours un par un, au plus une fois par jour. Les vidéos peuvent prendre beaucoup de place. Une vidéo plus grande qu'un quart de l'espace ci-dessous n'est pas enregistrée, ni une vidéo qui ne se lit que sur sa propre page web. Quand tes cours sont inaccessibles, tu enregistres toi-même un cours depuis les archives.",
+                "While the app is open, it saves the files of your courses one by one, at most once a day. Videos can take a lot of space. One that is larger than a quarter of the space below isn't saved, and neither is one that only plays on Toledo's own page. While Toledo is down, you save a course yourself from the Toledo archive.",
+                "Zolang de app open is, bewaart hij de bestanden van je vakken een voor een, hoogstens een keer per dag. Video's kunnen veel plaats innemen. Een video die groter is dan een kwart van de ruimte hieronder wordt niet bewaard, en een video die alleen op de pagina van Toledo zelf speelt ook niet. Als Toledo plat ligt, bewaar je zelf een vak uit het Toledo-archief.",
+                "Tant que l'appli est ouverte, elle enregistre les fichiers de tes cours un par un, au plus une fois par jour. Les vidéos peuvent prendre beaucoup de place. Une vidéo plus grande qu'un quart de l'espace ci-dessous n'est pas enregistrée, ni une vidéo qui ne se lit que sur la page de Toledo. Quand Toledo est en panne, tu enregistres toi-même un cours depuis les archives de Toledo.",
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )
-        Text(t("Space for course files", "Ruimte voor bestanden van je vakken", "Espace pour les fichiers de cours"))
+        Text(t("Space for Toledo files", "Ruimte voor Toledo-bestanden", "Espace pour les fichiers Toledo"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (size in listOf(2, 5, 10, 25, 50, 0)) {
                 FilterChip(settings.toledoSpace == size, { actions.changeSettings(settings.copy(toledoSpace = size)) }, { Text(if (size == 0) t("No limit", "Geen limiet", "Sans limite") else "$size GB") })
@@ -190,9 +190,9 @@ private fun DataCard(actions: UiActions) {
     var asking by remember { mutableStateOf(false) }
     SettingsCard {
         Text(t(
-            "Logging out doesn't remove your exams from this computer. This button does.",
-            "Als je uitlogt, blijven je examens op deze computer staan. Met deze knop wis je alles.",
-            "Quand tu te déconnectes, tes examens restent sur cet ordinateur. Ce bouton efface tout.",
+            "Logging out of Toledo doesn't remove your exams from this computer. This button does.",
+            "Als je uitlogt bij Toledo, blijven je examens op deze computer staan. Met deze knop wis je alles.",
+            "Quand tu te déconnectes de Toledo, tes examens restent sur cet ordinateur. Ce bouton efface tout.",
         ))
         OutlinedButton({ asking = true }) { Text(t("Erase all my data", "Wis al mijn gegevens", "Effacer toutes mes données"), color = MaterialTheme.colorScheme.error) }
         TextButton({ actions.openLink(AppUpdate.PRIVACY) }) { Text(t("How the app handles your data", "Hoe de app met je gegevens omgaat", "Comment l'appli traite tes données")) }
@@ -202,9 +202,9 @@ private fun DataCard(actions: UiActions) {
         title = { Text(t("Erase everything?", "Alles wissen?", "Tout effacer ?")) },
         text = {
             Text(t(
-                "This removes your logins, courses, exams and settings from this computer. You can't undo it. The app then closes. Nothing changes at your university.",
-                "Dit verwijdert je logins, vakken, examens en instellingen van deze computer. Je kunt het niet ongedaan maken. De app sluit daarna. Bij je universiteit verandert er niets.",
-                "Cela supprime tes connexions, tes cours, tes examens et tes réglages de cet ordinateur. C'est irréversible. L'appli se ferme ensuite. Rien ne change à ton université.",
+                "This removes your logins, courses, exams and settings from this computer. You can't undo it. The app then closes. Nothing changes in Toledo.",
+                "Dit verwijdert je logins, vakken, examens en instellingen van deze computer. Je kunt het niet ongedaan maken. De app sluit daarna. In Toledo verandert er niets.",
+                "Cela supprime tes connexions, tes cours, tes examens et tes réglages de cet ordinateur. C'est irréversible. L'appli se ferme ensuite. Rien ne change dans Toledo.",
             ))
         },
         confirmButton = {

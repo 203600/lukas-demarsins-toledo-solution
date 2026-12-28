@@ -319,7 +319,7 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
         } catch (_: NotSignedIn) {
             t("Log in to the archive again, then try once more", "Log opnieuw in bij het archief en probeer nog eens", "Reconnecte-toi aux archives, puis réessaie")
         } catch (_: NoRoom) {
-            t("There's no more space for course files. You can change that in the settings.", "Er is geen plaats meer voor bestanden van je vakken. Dat kun je aanpassen in de instellingen.", "Il n'y a plus de place pour les fichiers de tes cours. Tu peux changer cela dans les réglages.")
+            t("There's no more space for Toledo files. You can change that in the settings.", "Er is geen plaats meer voor Toledo-bestanden. Dat kun je aanpassen in de instellingen.", "Il n'y a plus de place pour les fichiers Toledo. Tu peux changer cela dans les réglages.")
         } catch (_: IOException) {
             if (again && state.value.toSave.isNotEmpty()) null
             else t("The archive stopped answering. Try again later to get the rest.", "Het archief antwoordt niet meer. Probeer later opnieuw voor de rest.", "Les archives ne répondent plus. Réessaie plus tard pour le reste.") + " " + savedText(last)

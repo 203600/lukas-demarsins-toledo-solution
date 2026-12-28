@@ -204,7 +204,7 @@ fun main() {
                     title = { Text(t("Windows is missing a part", "Er ontbreekt een deel van Windows", "Il manque un composant de Windows")) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(t("The app needs Microsoft Edge WebView2. Download it from Microsoft, install it and open the app again.", "De app heeft Microsoft Edge WebView2 nodig. Download het bij Microsoft, installeer het en open de app opnieuw.", "L'appli a besoin de Microsoft Edge WebView2. Télécharge-le chez Microsoft, installe-le et rouvre l'appli."))
+                            Text(t("KU Leuven's pages need Microsoft Edge WebView2. Download it from Microsoft, install it and open the app again.", "De pagina's van KU Leuven hebben Microsoft Edge WebView2 nodig. Download het bij Microsoft, installeer het en open de app opnieuw.", "Les pages de KU Leuven ont besoin de Microsoft Edge WebView2. Télécharge-le chez Microsoft, installe-le et rouvre l'appli."))
                         }
                     },
                     confirmButton = { TextButton({ missing = false; opener.address(WEBVIEW2) }) { Text(t("Download", "Downloaden", "Télécharger")) } },
