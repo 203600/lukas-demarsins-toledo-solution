@@ -36,7 +36,7 @@ Dit is een tijdelijke oplossing, voor zolang Toledo problemen heeft.
 ## Wat de app doet
 
 - **Toledo**: je vakken, bestanden, aankondigingen, punten en deadlines, en wat er nieuw is
-- **Zonder internet**: bewaart de bestanden van je vakken op je computer. Ook video's, als je dat aanzet. Je kunt ook lesopnames bewaren, om in de app te bekijken.
+- **Zonder internet**: bewaart de bestanden van je vakken op je computer. Ook video's, als je dat aanzet. Je kunt ook lesopnames bewaren. Op je eigen computer staan ze in je map **Video's**, in **Lukas Demarsin's Toledo solution**, met een map per vak. Je kunt er ook een kopiëren als mp4-bestand, om het ergens anders te plakken. Deel een opname alleen met iemand die ze mag zien.
 - **Als Toledo plat ligt**: opent het tijdelijke archief van KU Leuven, als dat er is
 - **Examens**: je rooster uit KU Loket, met hoelang je nog hebt
 - **KU Loket** met dezelfde login
@@ -54,7 +54,7 @@ Dit is een tijdelijke oplossing, voor zolang Toledo problemen heeft.
 
 **Als er iets misgaat.** De app noteert het soort fout en de plaats in de code in `errors.txt` in die map, zonder je gegevens. Ze stuurt dat naar niemand. Je kunt het toevoegen als je een probleem meldt.
 
-**Een gedeelde computer.** Kies **Anderen gebruiken hem ook**. Als je de app sluit, wist hij je login en alles wat hij bewaarde. Valt de computer uit terwijl de app open is, dan wist hij dat zodra de app opnieuw start. Bestanden die je zelf ergens anders bewaarde, zoals in Downloads, blijven staan.
+**Een gedeelde computer.** Kies **Anderen gebruiken hem ook**. Als je de app sluit, wist hij je login en alles wat hij bewaarde. Valt de computer uit terwijl de app open is, dan wist hij dat zodra de app opnieuw start. Bestanden die je zelf ergens anders bewaarde, zoals in Downloads, blijven staan. Dat geldt ook voor lesopnames die al in je map Video's staan.
 
 **Bestanden van Toledo.** Ze krijgen hetzelfde merkteken als bestanden van het internet, zodat Word ze beveiligd opent. De app start nooit programma's of scripts uit een vak. Hij toont enkel waar ze staan.
 

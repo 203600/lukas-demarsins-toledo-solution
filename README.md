@@ -42,7 +42,7 @@ This is a temporary solution, for as long as Toledo has problems.
 ## What it does
 
 - **Toledo**: your courses, files, announcements, grades and deadlines, and what's new
-- **Without internet**: saves the files of your courses on your computer. Videos too, if you turn that on. You can also save lesson recordings, to watch in the app.
+- **Without internet**: saves the files of your courses on your computer. Videos too, if you turn that on. You can also save lesson recordings. On your own computer they are in your **Videos** folder, in **Lukas Demarsin's Toledo solution**, with a folder for each course. You can also copy one as an MP4 file, to paste it somewhere else. Only share a recording with someone who may see it.
 - **When Toledo is down**: opens KU Leuven's temporary archive, if there is one
 - **Exams**: your schedule from KU Loket, with a countdown
 - **KU Loket** with the same login
@@ -60,7 +60,7 @@ This is a temporary solution, for as long as Toledo has problems.
 
 **When something goes wrong.** The app notes the kind of error and the place in its code in `errors.txt` in that folder, without your data. It sends it to nobody. You can add it when you report a problem.
 
-**A shared computer.** Choose **Others use it too**. When you close the app, it erases your login and everything it saved. If the computer stops while the app is open, it erases that the next time the app starts. Files that you saved somewhere else yourself, such as in Downloads, stay.
+**A shared computer.** Choose **Others use it too**. When you close the app, it erases your login and everything it saved. If the computer stops while the app is open, it erases that the next time the app starts. Files that you saved somewhere else yourself, such as in Downloads, stay. So do lesson recordings that are already in your Videos folder.
 
 **Files from Toledo.** They get the same mark as files from the internet, so Word opens them protected. The app never starts programs or scripts that are in a course. It only shows you where they are.
 
