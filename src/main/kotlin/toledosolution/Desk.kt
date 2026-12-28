@@ -133,14 +133,20 @@ class Desk(
         refreshToledo = toledo::refresh,
         logOutToledo = toledo::logOut,
         saveCourse = { course -> toledo.save(course) { model.show(it) } },
-        saveRecordings = { urls -> toledo.recordings.save(urls) { model.show(it) } },
+        saveRecordings = { course, items -> toledo.recordings.save(course.name, items) { model.show(it) } },
+        showRecording = { url ->
+            scope.launch {
+                val file = withContext(Dispatchers.IO) { toledo.recordings.visible(url) }
+                if (file == null || !opener.show(file)) model.show(t("Couldn't find that recording", "Kon die opname niet vinden", "Impossible de trouver cet enregistrement"))
+            }
+        },
         deleteRecording = { url -> scope.launch { toledo.recordings.delete(url) } },
         usedSpace = toledo::usedSpace,
     )
 
     val source = object : CourseSource {
         override suspend fun contents(courseId: String, folder: String?) =
-            if (Archive.has(courseId)) toledo.archive.contents(courseId, folder).also { toledo.recordings.look(it) } else toledo.read { contents(courseId, folder) }
+            if (Archive.has(courseId)) toledo.archive.contents(courseId, folder).also { items -> toledo.recordings.look(toledo.state.value.archive?.find { it.id == courseId }?.name ?: t("Course", "Vak", "Cours"), items) } else toledo.read { contents(courseId, folder) }
         override suspend fun attachments(courseId: String, contentId: String) =
             if (Archive.has(courseId)) toledo.archive.attachments(courseId, contentId) else toledo.read { attachments(courseId, contentId) }
         override suspend fun announcements(course: Course) = toledo.read { announcements(course) }

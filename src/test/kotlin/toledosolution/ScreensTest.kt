@@ -166,19 +166,22 @@ class ScreensTest {
         val course = courses[0].copy(id = "archive X0")
         val saved = mutableListOf<List<String>>()
         val deleted = mutableListOf<String>()
+        val shown = mutableListOf<String>()
         screen(
             "recordings", Page.TOLEDO, toledo = ToledoState(failed = true, down = true, signedIn = false, archive = listOf(course)), course = course.id, source = archive,
-            recordings = RecordingsState(saved = setOf(urls[0]), queue = urls.subList(1, 3), percent = 40),
-            actions = UiActions(saveRecordings = { saved += it }, deleteRecording = { deleted += it }),
+            recordings = RecordingsState(saved = setOf(urls[0]), queue = urls.subList(1, 3), percent = 40, visible = true),
+            actions = UiActions(saveRecordings = { of, items -> assertEquals(course, of); saved += items.map { it.url!! } }, showRecording = { shown += it }, deleteRecording = { deleted += it }),
         ) {
             onNodeWithText("Lesson recordings").performClick()
             onNodeWithText("Saving: 40%").assertExists()
             onNodeWithText("In the queue").assertExists()
+            onNodeWithText("Show in folder").performClick()
             onNodeWithText("Delete").performClick()
             onNodeWithText("Save to watch without internet").performClick()
             onNodeWithText("Save all recordings to watch without internet").performClick()
         }
         assertEquals(listOf(urls.takeLast(1), urls), saved)
+        assertEquals(urls.take(1), shown)
         assertEquals(urls.take(1), deleted)
     }
 

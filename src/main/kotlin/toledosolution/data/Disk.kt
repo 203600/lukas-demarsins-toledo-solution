@@ -1,5 +1,7 @@
 package toledosolution.data
 
+import com.sun.jna.platform.win32.KnownFolders
+import com.sun.jna.platform.win32.Shell32Util
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -24,6 +26,11 @@ class Disk(val folder: File) {
     fun prefs(name: String) = prefs.getOrPut(name) { Prefs(File(files, "$name.json")) }
 
     companion object {
+        /** The student's own Videos folder, also when they moved it. */
+        val videos: File by lazy {
+            runCatching { File(Shell32Util.getKnownFolderPath(KnownFolders.FOLDERID_Videos)) }.getOrElse { File(System.getProperty("user.home"), "Videos") }
+        }
+
         /** The name that Windows gives the app when it comes from the Microsoft Store, and null otherwise. */
         val storeName: String? by lazy { storeName(ProcessHandle.current().info().command().orElse("")) }
 

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import toledosolution.AppState
 import toledosolution.ToledoState
 import toledosolution.data.Attachment
+import toledosolution.data.ContentItem
 import toledosolution.data.Course
 import toledosolution.data.Settings
 import toledosolution.data.PersonalItem
@@ -78,8 +79,10 @@ class UiActions(
     val refreshToledo: () -> Unit = {},
     val logOutToledo: () -> Unit = {},
     val saveCourse: (Course) -> Unit = {},
-    /** Keeps lesson recordings on this computer, by the address of their player. */
-    val saveRecordings: (List<String>) -> Unit = {},
+    /** Keeps lesson recordings of a course on this computer. */
+    val saveRecordings: (Course, List<ContentItem>) -> Unit = { _, _ -> },
+    /** Shows a saved recording in File Explorer, by the address of its player. */
+    val showRecording: (String) -> Unit = {},
     val deleteRecording: (String) -> Unit = {},
     /** How many bytes the files from Toledo take. */
     val usedSpace: suspend () -> Long = { 0 },

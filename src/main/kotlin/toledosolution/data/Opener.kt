@@ -23,6 +23,9 @@ class Opener(private val folder: File) {
         if (isDocument(copy.name)) Desktop.getDesktop().open(copy) else ProcessBuilder("explorer.exe", "/select,", copy.path).start()
     }.isSuccess
 
+    /** Shows [file] in File Explorer. */
+    fun show(file: File): Boolean = runCatching { ProcessBuilder("explorer.exe", "/select,", file.path).start() }.isSuccess
+
     /** Opens the student's own browser or mail program. */
     fun address(url: String): Boolean = runCatching {
         val uri = URI(url.trim().replace(" ", "%20"))

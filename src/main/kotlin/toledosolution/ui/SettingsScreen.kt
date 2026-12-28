@@ -202,9 +202,9 @@ private fun DataCard(actions: UiActions) {
         title = { Text(t("Erase everything?", "Alles wissen?", "Tout effacer ?")) },
         text = {
             Text(t(
-                "This removes your logins, courses, exams and settings from this computer. You can't undo it. The app then closes. Nothing changes in Toledo.",
-                "Dit verwijdert je logins, vakken, examens en instellingen van deze computer. Je kunt het niet ongedaan maken. De app sluit daarna. In Toledo verandert er niets.",
-                "Cela supprime tes connexions, tes cours, tes examens et tes réglages de cet ordinateur. C'est irréversible. L'appli se ferme ensuite. Rien ne change dans Toledo.",
+                "This removes your logins, courses, exams and settings from this computer. Lesson recordings in your Videos folder stay. You can't undo it. The app then closes. Nothing changes in Toledo.",
+                "Dit verwijdert je logins, vakken, examens en instellingen van deze computer. Lesopnames in je map Video's blijven staan. Je kunt het niet ongedaan maken. De app sluit daarna. In Toledo verandert er niets.",
+                "Cela supprime tes connexions, tes cours, tes examens et tes réglages de cet ordinateur. Les enregistrements dans ton dossier Vidéos restent. C'est irréversible. L'appli se ferme ensuite. Rien ne change dans Toledo.",
             ))
         },
         confirmButton = {

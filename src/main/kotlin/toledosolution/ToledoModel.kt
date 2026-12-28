@@ -96,7 +96,10 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
     private val kept = ToledoSaver.kept(disk)
     val api = Toledo(logins::cookies, kept = kept)
     val archive = Archive(logins::cookies, kept)
-    val recordings = Recordings(kept, File(folder, "recordings"), scope)
+    val recordings = Recordings(kept, File(folder, "recordings"), scope, disk.prefs("recordings"), videos = {
+        // Others who use this computer must not find them.
+        if (store.settings.ownComputer == true) File(Disk.videos, App.name) else null
+    })
     private val saved = Toledo({ null }, kept = kept, offline = true)
 
     private val mutable = MutableStateFlow(ToledoState())

@@ -74,7 +74,7 @@ fun ToledoScreen(state: AppState, toledo: ToledoState, actions: UiActions, onCou
         },
         dismissButton = { TextButton({ leaving = false }) { Text(t("Cancel", "Annuleren", "Annuler")) } },
         title = { Text(t("Log out of Toledo?", "Uitloggen bij Toledo?", "Se déconnecter de Toledo ?")) },
-        text = { Text(t("This also erases the course files that the app saved on this computer. Your exams stay.", "Dit wist ook de bestanden van je vakken die de app op deze computer bewaarde. Je examens blijven staan.", "Cela efface aussi les fichiers de tes cours enregistrés sur cet ordinateur. Tes examens restent.")) },
+        text = { Text(t("This also erases the course files that the app saved on this computer. Your exams stay, and so do the lesson recordings in your Videos folder.", "Dit wist ook de bestanden van je vakken die de app op deze computer bewaarde. Je examens blijven staan, en de lesopnames in je map Video's ook.", "Cela efface aussi les fichiers de tes cours enregistrés sur cet ordinateur. Tes examens restent, et les enregistrements dans ton dossier Vidéos aussi.")) },
     )
     val deadlines = toledo.calendar.filter { it.end > state.now }.take(5)
     val courses = toledo.courses.filter { it.name.contains(query.trim(), true) || it.code.contains(query.trim(), true) }
