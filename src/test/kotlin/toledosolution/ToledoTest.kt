@@ -130,9 +130,9 @@ class ToledoTest {
         assertEquals("Lesson recordings", items[0].title)
         assertEquals("${toledosolution.data.Archive.PLAYER}1_example0", items[1].url)
 
-        val found = """{"items":[{"id":"1_example0","title":"Lesson 1","length":"01:25:30"},{"id":"0_example1","title":"","length":""}],"more":true}"""
+        val found = """{"items":[{"id":"1_example0","title":"Room 1 (01.02) 2026-01-05 10:58 1 of 10 01:48:57duration 1 hour 48 minutes Room 1 (01.02) 2026-01-05 10:58","length":"01:48:57"},{"id":"0_example1","title":"","length":""}],"more":true}"""
         val recordings = toledosolution.data.Lessons.recordings(found)!!
-        assertEquals(listOf("Lesson 1", "Lesson recording"), recordings.map { it.title })
+        assertEquals(listOf("Room 1 (01.02) 2026-01-05 10:58", "Lesson recording"), recordings.map { it.title })
         assertEquals(listOf("1_example0", "0_example1"), recordings.map { it.url!!.removePrefix(toledosolution.data.Archive.PLAYER) })
         assertTrue(toledosolution.data.Lessons.hasMore(found))
         assertEquals(null, toledosolution.data.Lessons.recordings("null"))

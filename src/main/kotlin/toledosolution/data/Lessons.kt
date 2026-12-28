@@ -22,12 +22,15 @@ object Lessons {
     /** The player for the recording that a link or its settings lead to. */
     fun player(link: String): String? = entry.find(link.replace("\\/", "/"))?.let { Archive.PLAYER + it.groupValues[1] }
 
+    /** What the page adds to a title for screen readers, such as "Lesson 1 1 of 10 01:48:57duration 1 hour 48 minutes Lesson 1". */
+    private val extra = Regex("""\s+\d+ \p{L}+ \d+\s+(\d{1,2}:)?\d{1,2}:\d{2}.*$""")
+
     /** The recordings in what `gallery.js` found, or null when that isn't an answer. */
     fun recordings(answer: String): List<ContentItem>? = try {
         val items = JSONObject(answer).getJSONArray("items")
         List(items.length()) { items.getJSONObject(it) }.map {
             val url = Archive.PLAYER + it.getString("id")
-            ContentItem(url, it.optString("title").ifBlank { name() }, "", ContentKind.LINK, url)
+            ContentItem(url, it.optString("title").replace(extra, "").ifBlank { name() }, "", ContentKind.LINK, url)
         }
     } catch (_: JSONException) {
         null
