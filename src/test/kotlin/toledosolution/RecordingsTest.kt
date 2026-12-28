@@ -18,6 +18,7 @@ import org.junit.rules.TemporaryFolder
 import toledosolution.data.Archive
 import toledosolution.data.ContentItem
 import toledosolution.data.ContentKind
+import toledosolution.data.CopiedFile
 import toledosolution.data.Disk
 import toledosolution.data.Kept
 import toledosolution.data.Opener
@@ -115,5 +116,14 @@ class RecordingsTest {
         assertTrue(Disk.videos.path, Disk.videos.isAbsolute && Disk.videos.name == "Videos")
         // On Windows, the answer has to come from Windows itself.
         if (Opener.windows) assertEquals(Disk.videos.path, com.sun.jna.platform.win32.Shell32Util.getKnownFolderPath(com.sun.jna.platform.win32.KnownFolders.FOLDERID_Videos))
+    }
+
+    @Test fun `a copied recording is a file on the clipboard`() {
+        val file = folder.newFile("Lecture 1.mp4")
+        val files = java.awt.datatransfer.DataFlavor.javaFileListFlavor
+        assertEquals(listOf(file), CopiedFile(file).getTransferData(files))
+        if (!Opener.windows) return
+        assertTrue(Opener(folder.newFolder()).copy(file))
+        assertEquals(listOf(file), java.awt.Toolkit.getDefaultToolkit().systemClipboard.getData(files))
     }
 }

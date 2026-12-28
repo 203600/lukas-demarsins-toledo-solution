@@ -289,13 +289,22 @@ private fun SaveRecording(course: Course, item: ContentItem, url: String, action
             url in recordings.saved -> {
                 Text(t("On your computer", "Op je computer", "Sur ton ordinateur"), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (recordings.visible) TextButton({ actions.showRecording(url) }) { Text(t("Show in folder", "Tonen in map", "Afficher dans le dossier")) }
+                ShareRecording(course, item, actions)
                 TextButton({ actions.deleteRecording(url) }) { Text(t("Delete", "Verwijderen", "Supprimer")) }
             }
             recordings.queue.firstOrNull() == url -> Text(t("Saving: ${recordings.percent}%", "Bewaren: ${recordings.percent}%", "Enregistrement : ${recordings.percent} %"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             url in recordings.queue -> Text(t("In the queue", "In de wachtrij", "En attente"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else -> TextButton({ actions.saveRecordings(course, listOf(item)) }) { Text(t("Save to watch without internet", "Bewaren om zonder internet te bekijken", "Garder pour voir sans internet")) }
+            else -> {
+                TextButton({ actions.saveRecordings(course, listOf(item)) }) { Text(t("Save to watch without internet", "Bewaren om zonder internet te bekijken", "Garder pour voir sans internet")) }
+                ShareRecording(course, item, actions)
+            }
         }
     }
+}
+
+@Composable
+private fun ShareRecording(course: Course, item: ContentItem, actions: UiActions) {
+    TextButton({ actions.shareRecording(course, item) }) { Text(t("Share as MP4", "Delen als mp4", "Partager en MP4")) }
 }
 
 private val ContentKind.icon

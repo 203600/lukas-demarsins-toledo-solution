@@ -83,6 +83,8 @@ class UiActions(
     val saveRecordings: (Course, List<ContentItem>) -> Unit = { _, _ -> },
     /** Shows a saved recording in File Explorer, by the address of its player. */
     val showRecording: (String) -> Unit = {},
+    /** Copies a recording as an MP4 file, to paste it somewhere else. Saves it first when needed. */
+    val shareRecording: (Course, ContentItem) -> Unit = { _, _ -> },
     val deleteRecording: (String) -> Unit = {},
     /** How many bytes the files from Toledo take. */
     val usedSpace: suspend () -> Long = { 0 },

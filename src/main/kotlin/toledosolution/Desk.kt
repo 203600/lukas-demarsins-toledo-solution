@@ -4,8 +4,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import toledosolution.data.Archive
+import toledosolution.data.ContentItem
 import toledosolution.data.Course
 import toledosolution.data.IsVideo
 import toledosolution.data.Kept
@@ -93,6 +95,29 @@ class Desk(
         }
     }
 
+    private fun share(course: Course, item: ContentItem) {
+        val url = item.url ?: return
+        scope.launch {
+            val recordings = toledo.recordings
+            if (withContext(Dispatchers.IO) { recordings.file(url) } == null) {
+                model.show(t("Saving the recording first. That can take a few minutes.", "De opname wordt eerst bewaard. Dat kan een paar minuten duren.", "L'enregistrement est d'abord gardé. Cela peut prendre quelques minutes."))
+                // When it can't be saved, the message says why.
+                var problem: String? = null
+                recordings.save(course.name, listOf(item)) { problem = it }
+                recordings.state.first { url !in it.queue }
+                if (withContext(Dispatchers.IO) { recordings.file(url) } == null) {
+                    model.show(problem ?: t("Couldn't save this recording", "Kon deze opname niet bewaren", "Impossible de garder cet enregistrement"))
+                    return@launch
+                }
+            }
+            val file = withContext(Dispatchers.IO) { recordings.file(url) }
+            model.show(
+                if (file != null && opener.copy(file)) t("The MP4 file is copied. Paste it with Ctrl+V in a chat or an email.", "Het mp4-bestand is gekopieerd. Plak het met Ctrl+V in een chat of een e-mail.", "Le fichier MP4 est copié. Colle-le avec Ctrl+V dans une discussion ou un e-mail.")
+                else t("Couldn't copy the file. Try again.", "Kon het bestand niet kopiëren. Probeer het opnieuw.", "Impossible de copier le fichier. Réessaie."),
+            )
+        }
+    }
+
     private suspend fun play(url: String, name: String) {
         try {
             web.play(name, toledo.api.stream(url)) { scope.launch { download(url, name, whole = true) } }
@@ -140,6 +165,7 @@ class Desk(
                 if (file == null || !opener.show(file)) model.show(t("Couldn't find that recording", "Kon die opname niet vinden", "Impossible de trouver cet enregistrement"))
             }
         },
+        shareRecording = ::share,
         deleteRecording = { url -> scope.launch { toledo.recordings.delete(url) } },
         usedSpace = toledo::usedSpace,
     )

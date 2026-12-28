@@ -1,8 +1,19 @@
 package toledosolution.data
 
 import java.awt.Desktop
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.Transferable
+import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.File
 import java.net.URI
+
+/** A file on the clipboard, like after Ctrl+C in File Explorer. */
+class CopiedFile(private val file: File) : Transferable {
+    override fun getTransferDataFlavors() = arrayOf(DataFlavor.javaFileListFlavor)
+    override fun isDataFlavorSupported(flavor: DataFlavor) = flavor == DataFlavor.javaFileListFlavor
+    override fun getTransferData(flavor: DataFlavor): Any = if (isDataFlavorSupported(flavor)) listOf(file) else throw UnsupportedFlavorException(flavor)
+}
 
 /** Opens files and addresses in other programs. */
 class Opener(private val folder: File) {
@@ -25,6 +36,9 @@ class Opener(private val folder: File) {
 
     /** Shows [file] in File Explorer. */
     fun show(file: File): Boolean = runCatching { ProcessBuilder("explorer.exe", "/select,", file.path).start() }.isSuccess
+
+    /** Copies [file] itself, so that the student can paste it in a chat, an email or a folder. */
+    fun copy(file: File): Boolean = runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(CopiedFile(file), null) }.isSuccess
 
     /** Opens the student's own browser or mail program. */
     fun address(url: String): Boolean = runCatching {

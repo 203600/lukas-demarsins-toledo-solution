@@ -81,7 +81,7 @@ class Recordings(
     fun save(course: String, items: List<ContentItem>, onStop: (String) -> Unit) {
         val new = items.filter { it.url != null && Archive.isRecording(it.url) }
         synchronized(waiting) { new.forEach { waiting[it.url!!] = place(course, it) } }
-        mutable.update { now -> now.copy(queue = now.queue + new.map { it.url!! }.filter { it !in now.queue && it !in now.saved }) }
+        mutable.update { now -> now.copy(queue = now.queue + new.map { it.url!! }.filter { it !in now.queue && (it !in now.saved || file(it) == null) }) }
         if (work?.isActive == true) return
         work = scope.launch {
             var failed = 0
