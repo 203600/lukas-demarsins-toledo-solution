@@ -21,7 +21,7 @@ Je hebt Windows 10 of 11 nodig. Je hoeft geen beheerder te zijn. De groene knop 
 5. **Zeg wie de computer gebruikt.** Kies **Alleen ik gebruik hem** of **Anderen gebruiken hem ook**. Op een gedeelde computer wordt alles gewist als je de app sluit.
 6. **Log in.** Klik op **Inloggen met KU Leuven**. Kijk na of er bovenaan `https://idp.kuleuven.be` staat voor je je wachtwoord typt.
 
-**Nieuwe versie:** sluit de app en download en installeer de nieuwste versie op dezelfde manier. Je bewaarde bestanden blijven staan.
+**Nieuwe versie:** is er een nieuwe versie, dan toont de app bovenaan een balk. Klik erop, en de app downloadt de nieuwe versie, sluit, installeert ze en opent opnieuw. Je kunt er ook zelf naar zoeken bij **Instellingen**. Heb je versie 0.2.7 of ouder, sluit dan de app en installeer de nieuwste versie op dezelfde manier als hierboven. Je bewaarde bestanden blijven staan.
 
 **Verwijderen:** klik in de app op **Instellingen > Wis al mijn gegevens**. Verwijder hem daarna in Windows bij **Instellingen > Apps**.
 
@@ -36,7 +36,7 @@ Dit is een tijdelijke oplossing, voor zolang Toledo problemen heeft.
 ## Wat de app doet
 
 - **Toledo**: je vakken, bestanden, aankondigingen, punten en deadlines, en wat er nieuw is
-- **Zonder internet**: bewaart de bestanden van je vakken op je computer. Ook video's, als je dat aanzet. Je kunt ook lesopnames bewaren. Op je eigen computer staan ze in je map **Video's**, in **Lukas Demarsin's Toledo solution**, met een map per vak. Je kunt er ook een kopiëren als mp4-bestand, om het ergens anders te plakken. Deel een opname alleen met iemand die ze mag zien.
+- **Zonder internet**: bewaart de bestanden van je vakken op je computer. Ook video's, als je dat aanzet. Je kunt ook lesopnames bewaren. Op je eigen computer staan ze in je map **Video's**, in **Lukas Demarsin's Toledo solution**, met een map per vak. Met **Map openen** in een vak zie je daar ook de bewaarde bestanden van dat vak. Je kunt een opname ook kopiëren als mp4-bestand, om het ergens anders te plakken. Deel een opname alleen met iemand die ze mag zien.
 - **Als Toledo plat ligt**: opent het tijdelijke archief van KU Leuven, als dat er is
 - **Examens**: je rooster uit KU Loket, met hoelang je nog hebt
 - **KU Loket** met dezelfde login
@@ -54,11 +54,11 @@ Dit is een tijdelijke oplossing, voor zolang Toledo problemen heeft.
 
 **Als er iets misgaat.** De app noteert het soort fout en de plaats in de code in `errors.txt` in die map, zonder je gegevens. Ze stuurt dat naar niemand. Je kunt het toevoegen als je een probleem meldt.
 
-**Een gedeelde computer.** Kies **Anderen gebruiken hem ook**. Als je de app sluit, wist hij je login en alles wat hij bewaarde. Valt de computer uit terwijl de app open is, dan wist hij dat zodra de app opnieuw start. Bestanden die je zelf ergens anders bewaarde, zoals in Downloads, blijven staan. Dat geldt ook voor lesopnames die al in je map Video's staan.
+**Een gedeelde computer.** Kies **Anderen gebruiken hem ook**. Als je de app sluit, wist hij je login en alles wat hij bewaarde. Valt de computer uit terwijl de app open is, dan wist hij dat zodra de app opnieuw start. Bestanden die je zelf ergens anders bewaarde, zoals in Downloads, blijven staan. Dat geldt ook voor alles wat al in je map Video's staat.
 
 **Bestanden van Toledo.** Ze krijgen hetzelfde merkteken als bestanden van het internet, zodat Word ze beveiligd opent. De app start nooit programma's of scripts uit een vak. Hij toont enkel waar ze staan.
 
-**Met welke sites de app praat.** KU Leuven, Kaltura (de videodienst die KU Leuven gebruikt) voor lesopnames, en GitHub om te zien of er een nieuwere versie is. Een pagina van KU Leuven kan dingen van andere sites laden, net als in een browser. Het browserdeel is van Microsoft, en kijkt net als Edge bij Microsoft na of een adres gevaarlijk is.
+**Met welke sites de app praat.** KU Leuven, Kaltura (de videodienst die KU Leuven gebruikt) voor lesopnames, en GitHub om te zien of er een nieuwere versie is, en om die te downloaden als je klikt om te updaten. De app installeert enkel een bestand dat klopt met de controlesom die GitHub ervoor geeft. Een pagina van KU Leuven kan dingen van andere sites laden, net als in een browser. Het browserdeel is van Microsoft, en kijkt net als Edge bij Microsoft na of een adres gevaarlijk is.
 
 **Toledo sparen.** De app bewaart één bestand tegelijk met een pauze ertussen, kijkt elk vak hoogstens een keer per dag na, en stopt als Toledo het te druk heeft. Uit het tijdelijke archief van KU Leuven downloadt hij nooit iets uit zichzelf.
 

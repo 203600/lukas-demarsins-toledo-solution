@@ -21,7 +21,7 @@ You need Windows 10 or 11. You don't need to be an administrator, and you don't 
 5. **Say who uses the computer.** Choose **Only I use it** or **Others use it too**. On a shared computer, everything is erased when you close the app.
 6. **Log in.** Click **Log in with KU Leuven**. Check that it says `https://idp.kuleuven.be` at the top before you type your password.
 
-**Update:** close the app, then download and install the newest version the same way. Your saved files stay.
+**Update:** when there is a new version, the app shows a bar at the top. Click it, and the app downloads the new version, closes, installs it and opens again. You can also look for one in **Settings**. From version 0.2.7 or older, close the app and install the newest version the same way as above. Your saved files stay.
 
 **Remove:** click **Settings > Erase all my data** in the app. Then remove it in Windows under **Settings > Apps**.
 
@@ -42,7 +42,7 @@ This is a temporary solution, for as long as Toledo has problems.
 ## What it does
 
 - **Toledo**: your courses, files, announcements, grades and deadlines, and what's new
-- **Without internet**: saves the files of your courses on your computer. Videos too, if you turn that on. You can also save lesson recordings. On your own computer they are in your **Videos** folder, in **Lukas Demarsin's Toledo solution**, with a folder for each course. You can also copy one as an MP4 file, to paste it somewhere else. Only share a recording with someone who may see it.
+- **Without internet**: saves the files of your courses on your computer. Videos too, if you turn that on. You can also save lesson recordings. On your own computer they are in your **Videos** folder, in **Lukas Demarsin's Toledo solution**, with a folder for each course. **Open folder** in a course shows its saved files there too. You can also copy a recording as an MP4 file, to paste it somewhere else. Only share a recording with someone who may see it.
 - **When Toledo is down**: opens KU Leuven's temporary archive, if there is one
 - **Exams**: your schedule from KU Loket, with a countdown
 - **KU Loket** with the same login
@@ -60,11 +60,11 @@ This is a temporary solution, for as long as Toledo has problems.
 
 **When something goes wrong.** The app notes the kind of error and the place in its code in `errors.txt` in that folder, without your data. It sends it to nobody. You can add it when you report a problem.
 
-**A shared computer.** Choose **Others use it too**. When you close the app, it erases your login and everything it saved. If the computer stops while the app is open, it erases that the next time the app starts. Files that you saved somewhere else yourself, such as in Downloads, stay. So do lesson recordings that are already in your Videos folder.
+**A shared computer.** Choose **Others use it too**. When you close the app, it erases your login and everything it saved. If the computer stops while the app is open, it erases that the next time the app starts. Files that you saved somewhere else yourself, such as in Downloads, stay. So does everything that is already in your Videos folder.
 
 **Files from Toledo.** They get the same mark as files from the internet, so Word opens them protected. The app never starts programs or scripts that are in a course. It only shows you where they are.
 
-**Which sites the app contacts.** KU Leuven, Kaltura (the video service that KU Leuven uses) for lesson recordings, and GitHub to see if there is a newer version. A page from KU Leuven can load things from other sites, just like in a browser. The browser part is Microsoft's, and like Edge it checks with Microsoft whether an address is known to be dangerous.
+**Which sites the app contacts.** KU Leuven, Kaltura (the video service that KU Leuven uses) for lesson recordings, and GitHub to see if there is a newer version, and to download it when you click to update. The app only installs a file that matches the checksum GitHub gives for it. A page from KU Leuven can load things from other sites, just like in a browser. The browser part is Microsoft's, and like Edge it checks with Microsoft whether an address is known to be dangerous.
 
 **Being kind to Toledo.** The app saves one file at a time with a pause in between, checks each course at most once a day, and stops when Toledo is too busy. It never downloads from KU Leuven's temporary archive by itself.
 
