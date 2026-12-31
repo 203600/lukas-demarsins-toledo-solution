@@ -173,10 +173,10 @@ class Toledo(
         }
     }
 
-    /** Deadlines and other calendar items. Blackboard allows at most 16 weeks per request. */
+    /** Deadlines and other calendar items. Blackboard refuses more than 16 weeks in Belgian time, which 16 weeks can be when summer time starts in between. */
     suspend fun calendar(from: Instant, zone: ZoneId = ZoneId.systemDefault()): List<CalendarEntry> {
         val since = from.truncatedTo(ChronoUnit.SECONDS)
-        val until = since.plus(16 * 7L, ChronoUnit.DAYS)
+        val until = since.plus(15 * 7L, ChronoUnit.DAYS)
         return pages("$api/v1/calendars/items?since=$since&until=$until&limit=200").mapNotNull {
             val end = it.time("end") ?: return@mapNotNull null
             val start = it.time("start") ?: end
