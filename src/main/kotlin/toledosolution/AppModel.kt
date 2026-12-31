@@ -26,6 +26,8 @@ data class AppState(
     val settings: Settings = Settings(),
     /** From KU Loket, also the ones that are over. */
     val loketExams: List<Exam> = emptyList(),
+    /** When KU Loket last gave the exams. Null when that was before the app kept their whole place, or never. */
+    val examsChecked: Instant? = null,
     val examImport: Boolean = false,
     /** A newer version of the app, or null when this is the newest. */
     val update: AppUpdate? = null,
@@ -49,6 +51,7 @@ class AppModel(private val store: Store, private val scope: CoroutineScope) {
             darkMode = store.darkMode,
             settings = store.settings,
             loketExams = store.exams,
+            examsChecked = store.examsChecked,
         ),
     )
     val state = mutable.asStateFlow()
@@ -99,7 +102,7 @@ class AppModel(private val store: Store, private val scope: CoroutineScope) {
             store.exams = exams
             store.examsChecked = Instant.now()
         }
-        mutable.update { it.copy(examImport = false, loketExams = exams ?: it.loketExams) }
+        mutable.update { it.copy(examImport = false, loketExams = exams ?: it.loketExams, examsChecked = store.examsChecked) }
     }
 
     fun changeSettings(settings: Settings) {

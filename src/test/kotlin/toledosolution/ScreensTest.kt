@@ -57,7 +57,7 @@ class ScreensTest {
     private val courses = names.mapIndexed { i, name -> Course("_${i}_1", name, "X$i", false, null) }
     private val state = AppState(
         now = now, settings = Settings(ownComputer = true),
-        loketExams = listOf(Exam("Dynamics", now.plusDays(120), now.plusDays(120).plusHours(4), "A101", "Written"), Exam("Statistics", now.plusDays(126), null, allDay = true)),
+        loketExams = listOf(Exam("Dynamics", now.plusDays(120), now.plusDays(120).plusHours(4), "MSI1 - 00.20 (aula)", "Written"), Exam("Statistics", now.plusDays(126), null, allDay = true)),
     )
     private val toledo = ToledoState(
         userId = "_9_1", courses = courses, keptAt = Instant.now(),
@@ -238,7 +238,14 @@ class ScreensTest {
     }
 
     @Test fun `shows the other screens`() {
-        screen("exams", Page.EXAMS)
+        screen("exams", Page.EXAMS) { onNodeWithText("The buildings and room numbers are missing", substring = true).assertExists() }
+        val opened = mutableListOf<String>()
+        screen("exams-read", Page.EXAMS, state.copy(examsChecked = Instant.now()), actions = UiActions(open = { opened += it })) {
+            onNodeWithText("Mgr. Sencie Instituut, Erasmusplein 2, 3000 Leuven").assertExists()
+            onNodeWithText("Map").performClick()
+            onNodeWithText("Room in the campus guide").performClick()
+        }
+        assertEquals(listOf("https://www.google.com/maps/search/?api=1&query=Erasmusplein+2%2C+3000+Leuven", "https://www.kuleuven.be/kulag/en/lokaal/118-01-000020/onderwijs"), opened)
         screen("dark", Page.EXAMS, state.copy(darkMode = true))
         screen("toledo", Page.TOLEDO)
     }

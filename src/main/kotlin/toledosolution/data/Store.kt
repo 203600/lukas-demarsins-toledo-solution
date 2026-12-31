@@ -63,9 +63,10 @@ class Store(private val disk: Disk) {
         get() = Exam.read(prefs.getString("exams"))
         set(value) = prefs.put("exams", Exam.write(value))
 
+    /** Has a new name since the app keeps the whole place of an exam, so that it asks KU Loket again after the update. */
     var examsChecked: Instant?
-        get() = prefs.getLong("examsChecked").takeIf { it > 0 }?.let(Instant::ofEpochMilli)
-        set(value) = prefs.put("examsChecked", value?.toEpochMilli() ?: 0)
+        get() = prefs.getLong("examsChecked2").takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+        set(value) = prefs.put("examsChecked2", value?.toEpochMilli() ?: 0)
 
     private val personalFile get() = File(disk.files, "personal.json")
 

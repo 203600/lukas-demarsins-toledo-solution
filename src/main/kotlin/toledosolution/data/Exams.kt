@@ -48,6 +48,7 @@ data class Exam(
     /** The own agenda item behind this exam, if the student added it. */
     val personalId: Long? = null,
 ) {
+    val places: List<Place> get() = Place.all(location)
     val day: LocalDate get() = start.toLocalDate()
     val over: LocalDateTime get() = if (allDay) day.plusDays(1).atStartOfDay() else end ?: start.plusHours(3)
 
@@ -67,11 +68,10 @@ data class Exam(
             val day = day(o.text("examDate").orEmpty()) ?: return null
             val from = time(o.text("examBegtime"))
             val to = time(o.text("examEndtime"))
-            val places = o.optJSONObject("toLocation")?.optJSONArray("results")?.objects().orEmpty()
-                .mapNotNull { it.text("roomName") ?: it.text("mnemonic") ?: it.text("buildingName") }
+            val places = o.optJSONObject("toLocation")?.optJSONArray("results")?.objects().orEmpty().mapNotNull(Place::read)
             return Exam(
                 title, day.atTime(from ?: LocalTime.MIDNIGHT), to?.takeIf { from != null && it > from }?.let(day::atTime),
-                (places.ifEmpty { listOfNotNull(o.text("groupInfo")) }).distinct().joinToString(", ").ifEmpty { null },
+                Place.join(places.ifEmpty { listOfNotNull(o.text("groupInfo")) }),
                 o.text("evaluationText"), from == null,
             )
         }

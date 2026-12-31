@@ -3,12 +3,14 @@ package toledosolution
 import toledosolution.data.Exam
 import toledosolution.data.ExamPeriod
 import toledosolution.data.PersonalItem
+import toledosolution.data.Place
 import toledosolution.data.Plan
 import toledosolution.data.PlanKind
 import java.time.LocalDate
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.json.JSONObject
 
 class ExamsTest {
     @Test fun readsExamsFromKuLoket() {
@@ -16,12 +18,12 @@ class ExamsTest {
         val answer = """{"d":{"results":[
             {"moduleCode":"X2","moduleTitle":"Later","examDate":"20270120","examBegtime":"PT00H00M00S","examEndtime":"PT00H00M00S","groupInfo":"See Toledo"},
             {"moduleCode":"X1","moduleTitle":"Example","evaluationText":"Written","examDate":"/Date(1799712000000)/","examBegtime":"PT09H00M00S","examEndtime":"PT12H30M00S",
-             "toLocation":{"results":[{"roomName":"A101"},{"roomName":"A102"}]}},
+             "toLocation":{"results":[{"roomName":"aula","mnemonic":"MSI1","roomNumber":"00.20","buildingName":"","street":""},{"roomName":"lab","buildingName":"Campus X","city":"Aalst"}]}},
             {"moduleCode":"X3","moduleTitle":"No date yet","examDate":null}]}}"""
         val exams = Exam.parse(answer)!!
         assertEquals(
             listOf(
-                Exam("Example", LocalDateTime.of(2027, 1, 12, 9, 0), LocalDateTime.of(2027, 1, 12, 12, 30), "A101, A102", "Written"),
+                Exam("Example", LocalDateTime.of(2027, 1, 12, 9, 0), LocalDateTime.of(2027, 1, 12, 12, 30), "MSI1 - 00.20 (aula); lab, Campus X, Aalst", "Written"),
                 Exam("Later", LocalDateTime.of(2027, 1, 20, 0, 0), null, "See Toledo", allDay = true),
             ), exams,
         )
@@ -29,6 +31,18 @@ class ExamsTest {
         assertEquals(emptyList<Exam>(), Exam.parse("""{"d":{"results":[]}}"""))
         assertEquals(null, Exam.parse("Log in"))
         assertEquals(null, Exam.parse("""{"error":{"code":"x"}}"""))
+    }
+
+    @Test fun roomsSayWhereTheyAre() {
+        fun room(code: String, number: String, name: String) = Place.read(JSONObject().put("mnemonic", code).put("roomNumber", number).put("roomName", name).put("buildingName", ""))!!
+        Lang.use("en")
+        // The address of each page was looked up in the campus guide.
+        val rooms = listOf(room("AV", "01.12", "aula"), room("GT", "00.2.02", "aula"), room("VHI", "01.24", "ICTS PC-klas F1 (31pc)")).map(::Place)
+        assertEquals(listOf("AV - 01.12 (aula)", "GT - 00.2.02 (aula)", "VHI - 01.24 (ICTS PC-klas F1 (31pc))"), rooms.map { it.text })
+        assertEquals(listOf("Parkstraat 49", "Andreas Vesaliusstraat 13", "Dekenstraat 2").map { "$it, 3000 Leuven" }, rooms.map { it.building?.address })
+        assertEquals(listOf("122-20-010012", "861-02-00202", "108-01-010024").map { "https://www.kuleuven.be/kulag/en/lokaal/$it/onderwijs" }, rooms.map { it.page })
+        assertEquals(null, Place("aula").building)
+        assertEquals(null, Place(room("NEW", "01.12", "aula")).page)
     }
 
     @Test fun examsBelongToAPeriod() {
