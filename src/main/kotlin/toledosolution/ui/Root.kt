@@ -1,6 +1,9 @@
 package toledosolution.ui
 
 import toledosolution.data.RecordingsState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +73,11 @@ class UiActions(
     /** A link in a text: a Toledo file is downloaded, anything else is opened. */
     val openLink: (String) -> Unit = {},
     val openFile: (courseId: String, contentId: String, file: Attachment) -> Unit = { _, _, _ -> },
+    /** Shows the saved files of a course in File Explorer. */
+    val openFolder: (Course) -> Unit = {},
+    /** Installs the newer version of the app. */
+    val update: () -> Unit = {},
+    val checkUpdate: () -> Unit = {},
     val toggleDarkMode: () -> Unit = {},
     val changeSettings: (Settings) -> Unit = {},
     val setOwnComputer: (Boolean) -> Unit = {},
@@ -124,7 +132,9 @@ fun Root(state: AppState, toledo: ToledoState, source: CourseSource, actions: Ui
     }
     CompositionLocalProvider(LocalCourseColors provides colors) {
         Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
-            Row(Modifier.fillMaxSize().padding(padding)) {
+            Column(Modifier.fillMaxSize().padding(padding)) {
+            state.update?.let { UpdateBar(it.version, state.updatePercent, actions.update) }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
                 NavigationRail(Modifier.width(112.dp), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.fillMaxHeight().padding(vertical = 8.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
                         Page.entries.forEach {
@@ -147,11 +157,25 @@ fun Root(state: AppState, toledo: ToledoState, source: CourseSource, actions: Ui
                     }
                 }
             }
+            }
         }
         if (addExam) PersonalItemSheet(null, state.today, actions, onDismiss = { addExam = false })
         state.personal.find { it.id == openPersonal }?.let {
             PersonalItemSheet(it, it.start.toLocalDate(), actions, onDismiss = { openPersonal = null })
         }
+    }
+}
+
+/** Says that there is a new version. One click anywhere on it installs that. */
+@Composable
+private fun UpdateBar(version: String, percent: Int?, onClick: () -> Unit) {
+    Surface(onClick, Modifier.fillMaxWidth(), enabled = percent == null, color = MaterialTheme.colorScheme.primary) {
+        Text(
+            if (percent == null) t("Version $version is ready. Click here to update.", "Versie $version is klaar. Klik hier om te updaten.", "La version $version est prête. Clique ici pour mettre à jour.")
+            else if (percent < 100) t("Downloading the new version: $percent%", "Nieuwe versie downloaden: $percent%", "Téléchargement de la nouvelle version : $percent %")
+            else t("The app closes now, and opens again by itself when the update is done.", "De app sluit nu, en opent vanzelf weer als de update klaar is.", "L'appli se ferme et se rouvre toute seule après la mise à jour."),
+            Modifier.padding(horizontal = 20.dp, vertical = 14.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall,
+        )
     }
 }
 

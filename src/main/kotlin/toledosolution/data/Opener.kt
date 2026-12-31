@@ -37,6 +37,9 @@ class Opener(private val folder: File) {
     /** Shows [file] in File Explorer. */
     fun show(file: File): Boolean = runCatching { ProcessBuilder("explorer.exe", "/select,", file.path).start() }.isSuccess
 
+    /** Opens [folder] in File Explorer. */
+    fun folder(folder: File): Boolean = runCatching { ProcessBuilder("explorer.exe", folder.path).start() }.isSuccess
+
     /** Copies [file] itself, so that the student can paste it in a chat, an email or a folder. */
     fun copy(file: File): Boolean = runCatching { Toolkit.getDefaultToolkit().systemClipboard.setContents(CopiedFile(file), null) }.isSuccess
 

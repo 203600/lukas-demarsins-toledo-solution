@@ -6,6 +6,7 @@ import toledosolution.data.Announcement
 import toledosolution.data.Archive
 import toledosolution.data.CalendarEntry
 import toledosolution.data.Course
+import toledosolution.data.CourseFolder
 import toledosolution.data.Disk
 import toledosolution.data.NotSignedIn
 import toledosolution.data.Portal
@@ -98,11 +99,25 @@ class ToledoModel(private val disk: Disk, private val logins: Logins, private va
     private val kept = ToledoSaver.kept(disk)
     val api = Toledo(logins::cookies, kept = kept)
     val archive = Archive(logins::cookies, kept)
-    val recordings = Recordings(kept, File(folder, "recordings"), scope, disk.prefs("recordings"), videos = {
-        // Others who use this computer must not find them.
-        if (store.settings.ownComputer == true) File(Disk.videos, App.name) else null
-    })
+    val recordings = Recordings(kept, File(folder, "recordings"), scope, disk.prefs("recordings"), videos = ::visibleFolder)
     private val saved = Toledo({ null }, kept = kept, offline = true)
+
+    private val courseFolder = CourseFolder(
+        kept, disk.prefs("course-files"),
+        contents = { course, id -> if (Archive.has(course)) archive.contents(course, id) else saved.contents(course, id) },
+        attachments = { course, id -> if (Archive.has(course)) archive.attachments(course, id) else saved.attachments(course, id) },
+        address = { course, item, id -> if (Archive.has(course)) id else api.attachmentUrl(course, item, id) },
+    )
+
+    /** Where the student finds saved files. Others who use this computer must not find them. */
+    private fun visibleFolder() = if (store.settings.ownComputer == true) File(Disk.videos, App.name) else null
+
+    /** The folder with everything of [course] that is on this computer. Null when that is nothing, or when others use this computer. */
+    suspend fun folder(course: Course): File? = withContext(Dispatchers.IO) {
+        val folder = File(visibleFolder() ?: return@withContext null, Toledo.safeName(course.name))
+        courseFolder.fill(course.id, folder)
+        folder.takeIf { !it.list().isNullOrEmpty() }
+    }
 
     private val mutable = MutableStateFlow(ToledoState())
     val state = mutable.asStateFlow()

@@ -207,6 +207,12 @@ class ScreensTest {
         }
     }
 
+    @Test fun `opens the folder of a course`() {
+        val opened = mutableListOf<String>()
+        screen("course-folder", Page.TOLEDO, course = "_0_1", actions = UiActions(openFolder = { opened += it.id })) { onNodeWithText("Open folder").performClick() }
+        assertEquals(listOf("_0_1"), opened)
+    }
+
     @Test fun `opens a course next to the list`() = screen("course", Page.TOLEDO, course = "_0_1") { back ->
         onNodeWithText("Exercises week 1").performClick()
         onNodeWithText("exercises.pdf").assertIsDisplayed()
@@ -222,6 +228,14 @@ class ScreensTest {
     }
 
     @Test fun `adds something to the agenda`() = screen("add", Page.EXAMS) { onNodeWithText("Add an exam").performClick() }
+
+    @Test fun `updates with one click`() {
+        var clicks = 0
+        val old = state.copy(update = toledosolution.data.AppUpdate("9.9.9"))
+        screen("update", Page.TOLEDO, old, actions = UiActions(update = { clicks++ })) { onNodeWithText("Version 9.9.9 is ready. Click here to update.").performClick() }
+        screen("update-busy", Page.TOLEDO, old.copy(updatePercent = 40), actions = UiActions(update = { clicks++ })) { onNodeWithText("Downloading the new version: 40%").performClick() }
+        assertEquals(1, clicks)
+    }
 
     @Test fun `shows the other screens`() {
         screen("exams", Page.EXAMS)

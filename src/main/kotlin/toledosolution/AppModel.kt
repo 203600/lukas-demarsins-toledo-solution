@@ -29,6 +29,8 @@ data class AppState(
     val examImport: Boolean = false,
     /** A newer version of the app, or null when this is the newest. */
     val update: AppUpdate? = null,
+    /** How much of the new version is downloaded. Null when that isn't going on. */
+    val updatePercent: Int? = null,
 ) {
     /** Also the ones that are over. */
     val allExams get() = loketExams + personal.filter { it.exam }.map(Exam::of)
@@ -68,6 +70,20 @@ class AppModel(private val store: Store, private val scope: CoroutineScope) {
             // Older versions keep working, so nothing happens when this fails.
             attempt { AppUpdate.check(App.version) }.onSuccess { update -> mutable.update { it.copy(update = update) } }
         }
+    }
+
+    /** The student asks for a new version. */
+    fun checkUpdate() {
+        scope.launch {
+            attempt { AppUpdate.check(App.version) }.onSuccess { update ->
+                mutable.update { it.copy(update = update) }
+                if (update == null) show(t("You have the newest version", "Je hebt de nieuwste versie", "Tu as la dernière version"))
+            }.onFailure { show(t("Couldn't look for a new version. Try again later.", "Kon niet zoeken naar een nieuwe versie. Probeer het later opnieuw.", "Impossible de chercher une nouvelle version. Réessaie plus tard.")) }
+        }
+    }
+
+    fun updating(percent: Int?) {
+        if (percent != state.value.updatePercent) mutable.update { it.copy(updatePercent = percent) }
     }
 
     /** Looks for the exams in KU Loket, at most twice a day. */

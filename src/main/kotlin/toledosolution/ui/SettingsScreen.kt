@@ -1,5 +1,6 @@
 package toledosolution.ui
 
+import androidx.compose.material3.Button
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import toledosolution.App
 import toledosolution.AppState
 import toledosolution.data.AppUpdate
+import toledosolution.data.Disk
 import toledosolution.data.PlanKind
 import toledosolution.data.Settings
 import toledosolution.t
@@ -88,8 +90,12 @@ fun SettingsScreen(state: AppState, actions: UiActions) {
         item {
             Text(t("You have version ${App.version}.", "Je hebt versie ${App.version}.", "Tu as la version ${App.version}."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(t("${App.name} isn't an official app of KU Leuven.", "${App.name} is geen officiële app van KU Leuven.", "${App.name} n'est pas une appli officielle de KU Leuven."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            state.update?.let { update ->
-                OutlinedButton({ actions.openLink(AppUpdate.DOWNLOAD) }) { Text(t("Download version ${update.version}", "Versie ${update.version} downloaden", "Télécharger la version ${update.version}")) }
+            val update = state.update
+            // The Store has its own updates.
+            if (update == null && Disk.storeName == null) OutlinedButton(actions.checkUpdate) { Text(t("Look for a new version", "Zoeken naar een nieuwe versie", "Chercher une nouvelle version")) }
+            if (update != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(actions.update, enabled = state.updatePercent == null) { Text(t("Update to version ${update.version}", "Updaten naar versie ${update.version}", "Mettre à jour vers la version ${update.version}")) }
+                TextButton({ actions.openLink(AppUpdate.DOWNLOAD) }) { Text(t("Download it yourself", "Zelf downloaden", "La télécharger toi-même")) }
             }
         }
     }
@@ -202,9 +208,9 @@ private fun DataCard(actions: UiActions) {
         title = { Text(t("Erase everything?", "Alles wissen?", "Tout effacer ?")) },
         text = {
             Text(t(
-                "This removes your logins, courses, exams and settings from this computer. Lesson recordings in your Videos folder stay. You can't undo it. The app then closes. Nothing changes in Toledo.",
-                "Dit verwijdert je logins, vakken, examens en instellingen van deze computer. Lesopnames in je map Video's blijven staan. Je kunt het niet ongedaan maken. De app sluit daarna. In Toledo verandert er niets.",
-                "Cela supprime tes connexions, tes cours, tes examens et tes réglages de cet ordinateur. Les enregistrements dans ton dossier Vidéos restent. C'est irréversible. L'appli se ferme ensuite. Rien ne change dans Toledo.",
+                "This removes your logins, courses, exams and settings from this computer. Course files and recordings in your Videos folder stay. You can't undo it. The app then closes. Nothing changes in Toledo.",
+                "Dit verwijdert je logins, vakken, examens en instellingen van deze computer. Bestanden en opnames in je map Video's blijven staan. Je kunt het niet ongedaan maken. De app sluit daarna. In Toledo verandert er niets.",
+                "Cela supprime tes connexions, tes cours, tes examens et tes réglages de cet ordinateur. Les fichiers et enregistrements dans ton dossier Vidéos restent. C'est irréversible. L'appli se ferme ensuite. Rien ne change dans Toledo.",
             ))
         },
         confirmButton = {

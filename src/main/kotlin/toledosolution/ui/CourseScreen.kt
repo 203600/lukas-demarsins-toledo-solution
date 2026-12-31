@@ -1,5 +1,7 @@
 package toledosolution.ui
 
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -159,11 +161,11 @@ fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps
         CompositionLocalProvider(LocalContentColor provides Color.White) {
         Row(
             Modifier.padding(12.dp).fillMaxWidth().clip(MaterialTheme.shapes.large).background(color)
-                .padding(start = 4.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
+                .padding(start = 4.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, t("Back", "Terug", "Retour")) }
-            Column {
+            Column(Modifier.weight(1f)) {
                 Text(
                     path.lastOrNull()?.get(1)?.takeIf { tab == 0 } ?: course.name,
                     style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -171,6 +173,10 @@ fun CourseScreen(course: Course, source: CourseSource, actions: UiActions, steps
                 if (tab == 0 && path.isNotEmpty()) {
                     Text(course.name, style = MaterialTheme.typography.bodySmall)
                 }
+            }
+            TextButton({ actions.openFolder(course) }, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) {
+                Icon(Icons.Rounded.FolderOpen, contentDescription = null, Modifier.padding(end = 8.dp))
+                Text(t("Open folder", "Map openen", "Ouvrir le dossier"))
             }
         }
         }
